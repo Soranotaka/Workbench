@@ -140,11 +140,30 @@ export function skalaLembar(d) {
 // ---------- Menempatkan ----------
 export const titikKaki = (sel) => ({ x: sel / 2, y: sel - sel * KAKI });
 
+// Geseran supaya rentang a..b masuk ke dalam sel, sebisanya 1 px dari tepi. 0 bila sudah di dalam atau memang tidak muat.
+function geserMasuk(a, b, sel) {
+  if (b - a > sel) return 0;
+  const tepi = Math.min(1, (sel - (b - a)) / 2);
+  if (a < tepi) return Math.min(Math.ceil(tepi - a), sel - b);
+  if (b > sel - tepi) return -Math.min(Math.ceil(b - sel + tepi), a);
+  return 0;
+}
+
 // Satu sel. Frame di udara tetap berjarak dari tanah seperti di baris sumbernya.
-export function selTempur(gambar, f, skala, sel, tajam = false) {
+// monster: dipusatkan menurut seluruh lebar tubuh, bukan titik kaki. Geseran manual ditambahkan sesudah geseran otomatis.
+export function selTempur(gambar, f, skala, sel, tajam = false, monster = false) {
   const kaki = titikKaki(sel);
   const naik = f.udara ? Math.round((f.tanah - f.ukur.bawah) * skala) : 0;
-  return gambarSel(gambar, { ...f, skala: 1, dy: f.dy - naik }, skala, { kepalaX: kaki.x, kakiY: kaki.y }, tajam, sel);
+  const tubuh = potongan(gambar, f.x0, f.x1, f.y0, f.y1);
+  const kiri = Math.min(...tubuh.map((p) => p.x0));
+  const kanan = Math.max(...tubuh.map((p) => p.x1));
+  const tengah = monster && tubuh.length ? (kiri + kanan) / 2 : f.ukur.tengah;
+  const [a, b] = [kiri, kanan].map((x) => kaki.x + (f.balik ? -1 : 1) * (x - tengah) * skala).sort((p, q) => p - q);
+  const bawah = kaki.y + 1 - naik;
+  const dx = tubuh.length ? geserMasuk(a, b, sel) : 0;
+  const dy = geserMasuk(bawah - (f.ukur.bawah - f.ukur.atas) * skala, bawah, sel) - naik;
+  return gambarSel(gambar, { ...f, ukur: { ...f.ukur, tengah }, skala: 1, dx: f.dx + dx, dy: f.dy + dy }, skala,
+    { kepalaX: kaki.x, kakiY: kaki.y }, tajam, sel);
 }
 
 // ---------- Memeriksa ----------

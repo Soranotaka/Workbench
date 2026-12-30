@@ -46,7 +46,7 @@ function isi(d, id, g, baris = 0, jumlah) {
   pasangPose(d, s, potongTempur(g, jumlah, FORMAT[d.jenis].kolom, barisMaks(d.jenis)));
   return s;
 }
-const gambarkan = (d, g, f) => selTempur(g, f, skalaLembar(d).get(f.s), d.sel);
+const gambarkan = (d, g, f) => selTempur(g, f, skalaLembar(d).get(f.s), d.sel, false, FORMAT[d.jenis].pemilik === 'monster');
 
 test('kisi penuh 4×4: baris tumbang tidak tergabung, semua frame masuk barisnya', () => {
   const p = potongTempur(kisi([EMPAT, EMPAT, EMPAT, Array(4).fill('rebah')]), null, 4, 4);
@@ -105,11 +105,11 @@ test('monster: tinggi tubuh bisa diisi, patokan baris pertama yang berisi', () =
   assert.ok(Math.abs(batas(gambarkan(d, g, d.frame[1][0]), 96).tinggi - 60) <= 1);
 });
 
-test('titik kaki tiap ukuran sel: tengah bawah, juga saat dibalik', () => {
+test('titik kaki tiap ukuran sel: tokoh menurut kaki, monster menurut lebar tubuh, juga saat dibalik', () => {
   assert.deepEqual([96, 128, 256].map((s) => titikKaki(s)), [{ x: 48, y: 90 }, { x: 64, y: 120 }, { x: 128, y: 240 }]);
   const g = kisi([EMPAT], 3);
   kotak(g, 240, 250, 90, 10); // senjata ke kanan pada pose 1
-  for (const [jenis, sel, role] of [['monster_dasar', 96, 'biasa'], ['monster_dasar', 128, 'mini bos'], ['bos_tempur', 256, 'bos']]) {
+  for (const [jenis, sel, role] of [['tokoh_tempur', 128, ''], ['monster_dasar', 96, 'biasa'], ['monster_dasar', 128, 'mini bos'], ['bos_tempur', 256, 'bos']]) {
     const d = drafTempurBaru(jenis, { id: 'x', role }, 'dasar');
     assert.equal(d.sel, sel);
     isi(d, 'g', g);
@@ -118,8 +118,10 @@ test('titik kaki tiap ukuran sel: tengah bawah, juga saat dibalik', () => {
       const b = batas(r, sel);
       assert.equal(b.bawah, sel * 0.9375);
       const kaki = Array.from({ length: sel }, (_, x) => x).filter((x) => r[(b.bawah * sel + x) * 4 + 3] >= 128);
-      assert.ok(Math.abs((kaki[0] + kaki.at(-1) + 1) / 2 - sel / 2) <= 0.5);
-      assert.equal(b.kanan - sel / 2 > sel / 2 - b.kiri, !balik, 'senjata ikut berbalik');
+      const tengahKaki = (kaki[0] + kaki.at(-1) + 1) / 2;
+      if (jenis === 'tokoh_tempur') assert.ok(Math.abs(tengahKaki - sel / 2) <= 0.5);
+      else assert.ok(Math.abs((b.kiri + b.kanan + 1) / 2 - sel / 2) <= 1);
+      assert.equal(b.kanan - tengahKaki > tengahKaki - b.kiri, !balik, 'senjata ikut berbalik');
     }
     assert.equal(batas(gambarkan(d, g, { ...d.frame[0][1], dx: 3, dy: -2 }), sel).bawah, sel * 0.9375 - 2);
   }
@@ -133,6 +135,49 @@ test('frame melompat menjaga jarak dari tanah baris sumbernya', () => {
   assert.equal(batas(gambarkan(d, g, f), 128).bawah, 120);
   assert.equal(batas(gambarkan(d, g, { ...f, udara: true }), 128).bawah, 120 - 16); // 20 px × 0,8
   assert.equal(batas(gambarkan(d, g, { ...d.frame[1][0], udara: true }), 128).bawah, 120);
+});
+
+// Tubuh melompat 140×60 dengan satu kaki di ujung kiri atau kanannya.
+function lompatan(ujung) {
+  const g = kisi([['tegak', null, 'tegak', 'tegak']], 1, 200);
+  kotak(g, 230, 70, 140, 60);
+  kotak(g, ujung === 'kiri' ? 230 : 358, 130, 12, 30);
+  return g;
+}
+
+test('pose melompat dengan satu kaki di ujung tubuh tidak terpotong', () => {
+  for (const [jenis, role] of [['tokoh_tempur', ''], ['monster_dasar', 'biasa'], ['monster_dasar', 'bos'], ['bos_tempur', 'bos']]) {
+    for (const ujung of ['kiri', 'kanan']) {
+      const g = lompatan(ujung);
+      const d = drafTempurBaru(jenis, { id: 'x', role }, 'dasar');
+      isi(d, 'g', g);
+      const f = d.frame[0][1];
+      const lebar = 140 * skalaLembar(d).get('g');
+      for (const balik of [false, true]) for (const udara of [false, true]) {
+        const r = gambarkan(d, g, { ...f, balik, udara });
+        const b = batas(r, d.sel);
+        const di = `${jenis} ${d.sel} ${ujung} ${balik} ${udara}`;
+        assert.ok(Math.abs(b.kanan - b.kiri + 1 - lebar) <= 1.5, di);
+        assert.equal(sentuhTepi(r, d.sel), false, di);
+        if (jenis !== 'tokoh_tempur') assert.ok(Math.abs((b.kiri + b.kanan + 1) / 2 - d.sel / 2) <= 1, di);
+        const g2 = batas(gambarkan(d, g, { ...f, balik, udara, dx: 4, dy: -3 }), d.sel);
+        assert.deepEqual([g2.bawah, g2.atas], [b.bawah - 3, b.atas - 3], 'geseran manual tetap berlaku');
+        if (b.kanan + 4 < d.sel) assert.equal(g2.kiri, b.kiri + 4);
+      }
+    }
+  }
+});
+
+test('geser otomatis juga ke atas dan bawah; yang tidak muat dibiarkan', () => {
+  const d = draf();
+  const g = kisi([EMPAT], 1);
+  kotak(g, 76, 0, 6, 60); // senjata tinggi di atas kepala: tubuh menjadi 150 px, patokan 120 px
+  isi(d, 'g', g);
+  const f = d.frame[0][0];
+  d.tinggi = 100; // tinggi pose ini 125 px: muat, tetapi dari titik kaki lewat 4 px di atas
+  assert.equal(sentuhTepi(gambarkan(d, g, f), 128), false);
+  d.tinggi = 110; // tinggi pose ini 137 px, tidak muat
+  assert.equal(batas(gambarkan(d, g, f), 128).bawah, 120);
 });
 
 test('sentuh tepi sel', () => {

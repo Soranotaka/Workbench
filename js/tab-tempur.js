@@ -98,7 +98,7 @@ export function tampilTempur(wadah) {
       if (!sel.has(k)) {
         const px = await ambilPiksel(f.s, d.bersihkan);
         if (sel.size > 200) sel.clear();
-        sel.set(k, selTempur(px, f, skala.get(f.s), d.sel, d.tajam));
+        sel.set(k, selTempur(px, f, skala.get(f.s), d.sel, d.tajam, format().pemilik === 'monster'));
       }
       hasil.push(sel.get(k));
     }
