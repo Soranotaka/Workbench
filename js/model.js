@@ -214,6 +214,9 @@ function stabil(v) {
   return JSON.stringify(v);
 }
 
+// Isi dua data sama, tanpa melihat tanggal backup.
+export const isiSama = (a, b) => stabil(salin({ ...a, exportedAt: '' })) === stabil(salin({ ...b, exportedAt: '' }));
+
 const semuaKartu = (d) => [...d.characters, ...d.objects];
 
 export function banding(lama, baru) {
