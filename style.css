@@ -13,6 +13,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { background: var(--latar); }
 body {
   margin: 0; color: var(--teks); font: 16px/1.45 system-ui, sans-serif;

@@ -10,14 +10,16 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 
 ## Data
 - Tersimpan di browser HP: IndexedDB `wb_main`, localStorage `wb_tab`.
-- **Menghapus data situs di browser menghapus data Workbench dan save game sekaligus.** Salin backup dulu.
+- **Menghapus data situs di browser menghapus data Workbench dan save game sekaligus.** Simpan backup dulu.
 - Jangan memasukkan data tokoh asli ke repo ini.
+- Backup utama berupa gambar PNG: "Simpan backup (gambar)", lalu "Cek gambar backup". Jangan diedit, diperkecil, atau dikirim lewat aplikasi yang memampatkan foto.
 - "Kolom belum diisi" tidak menghitung Catatan, Pengecualian ciri tetap, dan "Terhubung ke".
 - "Batalkan perubahan terakhir" berlaku selama halaman belum dimuat ulang.
 
 ## Berkas
 HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, gabung/ganti),
 `js/catatan.js` (pembaca catatan Gemini), `js/store.js` + `js/db.js` (simpan otomatis),
+`js/gambar.js` (backup <-> piksel) + `js/berkas.js` (canvas, unduh, galeri),
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.
 
 ## Uji
