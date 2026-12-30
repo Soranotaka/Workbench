@@ -13,7 +13,9 @@ import { ingat, potret } from './tokoh.js';
 import { el, tombol, dialog, toast } from './ui.js';
 
 const LUP = 132;
-const DIALOG_Y = 362; // simulasi kotak dialog: 150 px terbawah
+// Simulasi tampilan di game, hanya di pratinjau: kotak dialog 68 px terbawah, potret memudar mulai 100 px dari bawah.
+const DIALOG_Y = SISI - 68;
+const PUDAR_Y = SISI - 100;
 const nama = (k) => k.displayName || k.name || k.id;
 const huruf = (t) => t[0].toUpperCase() + t.slice(1);
 const opsi = (daftar) => daftar.map(([v, t]) => el('option', { value: v }, t));
@@ -256,14 +258,21 @@ export function tampilPotret(wadah) {
         c.globalAlpha = 1;
       }
       if (lihat.dialog) {
+        const pudar = c.createLinearGradient(0, PUDAR_Y, 0, SISI);
+        pudar.addColorStop(0, '#0000');
+        pudar.addColorStop(1, '#000');
+        c.globalCompositeOperation = 'destination-out';
+        c.fillStyle = pudar;
+        c.fillRect(0, PUDAR_Y, SISI, SISI - PUDAR_Y);
+        c.globalCompositeOperation = 'source-over';
         c.fillStyle = '#081A30F2';
-        c.fillRect(8, DIALOG_Y, SISI - 16, SISI - DIALOG_Y - 8);
+        c.fillRect(0, DIALOG_Y, SISI, SISI - DIALOG_Y);
         c.strokeStyle = '#8CD6F5';
         c.lineWidth = 2;
-        c.strokeRect(8, DIALOG_Y, SISI - 16, SISI - DIALOG_Y - 8);
+        c.strokeRect(1, DIALOG_Y + 1, SISI - 2, SISI - DIALOG_Y - 2);
         c.fillStyle = '#EAF6FF';
         c.font = '22px system-ui, sans-serif';
-        c.fillText('Kotak dialog', 28, DIALOG_Y + 40);
+        c.fillText('Kotak dialog', 28, DIALOG_Y + 42);
       }
       if (lihat.garis) {
         c.fillStyle = '#FF5A6E';
@@ -291,7 +300,7 @@ export function tampilPotret(wadah) {
     isi.replaceChildren(el('section', { class: 'panel bagian' },
       el('h2', {}, `Pratinjau ${pilih.ekspresi}`),
       kanvas, angka, peringatan,
-      centangNormal, catatan, centang('Garis mata dan tengah wajah', 'garis'), centang('Contoh kotak dialog', 'dialog'),
+      centangNormal, catatan, centang('Garis mata dan tengah wajah', 'garis'), centang('Contoh kotak dialog dan pudar bawah', 'dialog'),
       el('p', {}, 'Geser 1 px'),
       el('div', { class: 'geser' }, geser('Geser kiri', '←', -1, 0), geser('Geser kanan', '→', 1, 0),
         geser('Geser atas', '↑', 0, -1), geser('Geser bawah', '↓', 0, 1)),
