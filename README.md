@@ -6,7 +6,7 @@ Alat bantu pribadi: kartu tokoh game (WB-1). Tab Prompt, Susun, dan daftar Aset 
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
-Alamatnya berakhiran `/workbench/`.
+Alamatnya berakhiran `/Workbench/` (W besar).
 
 ## Data
 - Tersimpan di browser HP: IndexedDB `wb_main`, localStorage `wb_tab`.
