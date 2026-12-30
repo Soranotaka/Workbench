@@ -50,7 +50,8 @@ export async function bacaPng(berkas) {
 
 // Satu-satunya input berkas di aplikasi.
 let masukan;
-export function pilihGambar(saatDipilih) {
+// banyak = true: saatDipilih menerima daftar berkas.
+export function pilihGambar(saatDipilih, banyak = false) {
   if (!masukan) {
     masukan = document.createElement('input');
     masukan.type = 'file';
@@ -58,10 +59,11 @@ export function pilihGambar(saatDipilih) {
     masukan.hidden = true;
     document.body.append(masukan);
   }
+  masukan.multiple = banyak;
   masukan.value = ''; // supaya gambar yang sama bisa dipilih lagi
   masukan.onchange = () => {
-    const berkas = masukan.files[0];
-    if (berkas) saatDipilih(berkas);
+    const berkas = [...masukan.files];
+    if (berkas.length) saatDipilih(banyak ? berkas : berkas[0]);
   };
   masukan.click();
 }
