@@ -15,7 +15,8 @@ let segarkan = () => {};
 let teksTerbuka = false; // lipatan "Cara teks" tetap terbuka saat bagian digambar ulang
 let ingatkanCek = false; // sudah disimpan, belum dicek
 
-export function tampilBackup(wadah) {
+// atas: wadah di puncak tab untuk pengingat.
+export function tampilBackup(wadah, atas) {
   const kotak = el('section', { class: 'panel bagian' });
   wadah.append(kotak);
   segarkan = () => {
@@ -29,6 +30,10 @@ export function tampilBackup(wadah) {
         tombol('Salin backup', salinBackup, 'lebar'),
         tombol('Tempel teks backup', bukaPulihkan, 'lebar')));
     caraTeks.addEventListener('toggle', () => { teksTerbuka = caraTeks.open; });
+    atas.replaceChildren(perlu
+      ? el('p', { class: 'panel bagian ingat', role: 'status' }, 'Waktunya backup: di bagian Backup (paling bawah) tekan "Simpan backup (gambar)", lalu "Cek gambar backup".',
+        tombol('Ke bagian Backup', () => kotak.scrollIntoView(), 'lebar'))
+      : '');
     kotak.replaceChildren(
       el('h2', {}, 'Backup'),
       el('p', { class: 'peringatan' }, 'Menghapus data situs di browser akan menghapus data Workbench dan save game sekaligus. Simpan backup dulu.'),
@@ -36,7 +41,6 @@ export function tampilBackup(wadah) {
         ? tanggal(new Date(lastBackupAt))
         : el('span', { class: 'redup' }, 'belum pernah')),
       el('p', {}, `Perubahan sejak itu: ${changes}`),
-      perlu ? el('p', { class: 'ingat', role: 'status' }, 'Waktunya backup: tekan "Simpan backup (gambar)", lalu "Cek gambar backup".') : '',
       ingatkanCek ? el('p', { class: 'ingat', role: 'status' }, 'Sekarang tekan Cek gambar backup.') : '',
       tombol('Simpan backup (gambar)', simpanGambar, 'utama lebar'),
       tombol('Cek gambar backup', () => pilihGambar(cekGambar), 'lebar'),

@@ -13,6 +13,7 @@ const riwayat = new Map(); // id kartu -> daftar fungsi pembatal
 let segarkanDaftar = () => {};
 
 export const lupakanRiwayat = () => riwayat.clear();
+export const ambilRiwayat = (id) => riwayat.get(id);
 
 export function ingat(id, batal) {
   const r = riwayat.get(id) ?? [];

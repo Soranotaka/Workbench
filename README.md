@@ -2,7 +2,7 @@
 HIDUP JOKOWI
 
 
-Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), dan penyusun lembar jalan dan potret (WB-3a, WB-3b). Daftar Aset menyusul.
+Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyusun lembar jalan dan potret (WB-3a, WB-3b), dan daftar aset (WB-4).
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
@@ -16,6 +16,10 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - "Kolom belum diisi" tidak menghitung Catatan, Pengecualian ciri tetap, "Terhubung ke", dan Ekspresi khas.
 - Ekspresi khas bisa ditempel sekaligus: `### id_atau_nama`, lalu baris seperti `marah: teks`.
 - "Batalkan perubahan terakhir" berlaku selama halaman belum dimuat ulang.
+
+## Aset
+- Kode pekerjaan dibaca dari awal catatan aset (`PT-A01` sampai `PT-D27`).
+- "Yang harus dibuat berikutnya" dan "Sisa" hanya menghitung aset dengan kebutuhan "diperlukan".
 
 ## Susun
 - Draf tersimpan di `wb_main` kunci `susun` dan `susun:<id gambar>`. Tidak ikut backup dan tidak menaikkan `rev`.
@@ -37,6 +41,7 @@ HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, ga
 `js/preset.js` (preset bawaan + ubahan), `js/prompt.js` (penyusun prompt), `js/tab-prompt.js`, `js/atur-preset.js`,
 `js/sprite.js` (potong, ukur, tempatkan), `js/draf.js` (draf Susun), `js/pratinjau.js`, `js/tab-susun.js`,
 `js/potret.js` (penempatan dan pemeriksaan potret), `js/tab-potret.js`,
+`js/aset.js` (urutan dan hitungan aset), `js/tab-aset.js`,
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.
 
 ## Uji

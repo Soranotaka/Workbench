@@ -7,6 +7,8 @@ import { cariPreset } from './preset.js';
 import { pilihGambar, unduh } from './berkas.js';
 import { store } from './store.js';
 import { tampilPotret } from './tab-potret.js';
+import { tawarkanCatat } from './tab-aset.js';
+import { asetLembar } from './aset.js';
 import { el, tombol, dialog, toast } from './ui.js';
 
 const nama = (k) => k.displayName || k.name || k.id;
@@ -458,6 +460,8 @@ function tampilJalan(wadah) {
     if (!ya) return;
     unduh(blob, berkas);
     toast('Lembar disimpan ke folder Download.');
+    const lengkap = BARIS.filter((a) => semua[a].length >= d.n);
+    if (lengkap.length) await tawarkanCatat(d.id, asetLembar(store.data, d.id, d.appearance || 'p1', lengkap, BARIS.filter(dicerminkan)), berkas);
   }
 
   // ---------- Mulai ----------
