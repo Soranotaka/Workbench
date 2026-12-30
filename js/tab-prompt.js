@@ -5,9 +5,9 @@ import {
   EKSPRESI, ARAH, POSE, ALASAN, WALK, daftarArah, walkBawaan, daftarBagian, cariKartuPrompt, susunPrompt,
   susunPerbaikan, tandaiSiap, idAset, pakaiSenjata,
 } from './prompt.js';
-import { store, ubah } from './store.js';
+import { store, ubah, simpan, catatPerubahan } from './store.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
-import { bukaKartu } from './tokoh.js';
+import { bukaKartu, ingat as ingatBatal, potret } from './tokoh.js';
 import { bukaAturPreset } from './atur-preset.js';
 
 const KUNCI = 'wb_prompt';
@@ -62,6 +62,28 @@ export function tampilPrompt(wadah) {
   const tulisan = (label, nilai, saat) => el('label', {}, label,
     el('textarea', { value: nilai, rows: 2, oninput: (e) => { saat(e.target.value); ingat(); isiHasil(); } }));
 
+  // Menyimpan ke kartu tokoh, dengan pembatal yang sama seperti di halaman kartu.
+  function isianKhas(kartu, ekspresi) {
+    const id = kartu.id;
+    let tercatat = false;
+    return el('label', {}, `Khas ${ekspresi} untuk ${nama(kartu)}`, el('textarea', {
+      value: kartu.expressionNotes?.[ekspresi] ?? '', rows: 2, placeholder: 'Belum diisi (pakai gambaran umum)',
+      oninput: (e) => {
+        const c = cariKartuPrompt(store.data, id)?.kartu;
+        if (!c) return;
+        if (!tercatat) {
+          ingatBatal(id, potret(id));
+          catatPerubahan();
+          tercatat = true;
+        }
+        (c.expressionNotes ??= {})[ekspresi] = e.target.value;
+        simpan();
+        isiHasil();
+      },
+      onblur: () => { tercatat = false; },
+    }));
+  }
+
   function gambar() {
     const { characters, objects } = store.data;
     hasil.replaceChildren();
@@ -109,6 +131,7 @@ export function tampilPrompt(wadah) {
     if (jenis === 'potret') {
       isi.push(pilihan('Ekspresi', pilih.ekspresi, opsiDari(Object.keys(EKSPRESI).map((k) => [k, huruf(k)])),
         (v) => { pilih.ekspresi = v; }));
+      if (!objek) isi.push(isianKhas(kartu, Object.hasOwn(EKSPRESI, pilih.ekspresi) ? pilih.ekspresi : 'normal'));
     }
     if (WALK.includes(jenis) || jenis === 'diam') {
       if (!daftarArah(pilih.cermin).includes(pilih.arah)) pilih.arah = 'kanan';
