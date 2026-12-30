@@ -6,9 +6,9 @@ export const KELOMPOK = {
   npc_pengisi: 'NPC pengisi', dunia_nyata: 'Dunia nyata',
 };
 export const JENIS_OBJEK = { monster: 'Monster', latar: 'Latar', prop: 'Prop', ubin: 'Ubin', faceless: 'Faceless' };
-const JENIS_ASET = ['portrait', 'walk', 'idle', 'combat', 'skill', 'reference', 'other'];
-const KEBUTUHAN = ['diperlukan', 'tidak', 'belum_ditentukan'];
-const STATUS = ['belum_dibuat', 'prompt_siap', 'menunggu_persetujuan', 'perlu_revisi', 'disetujui', 'terpasang'];
+export const JENIS_ASET = ['portrait', 'walk', 'idle', 'combat', 'skill', 'reference', 'other'];
+export const KEBUTUHAN = ['diperlukan', 'tidak', 'belum_ditentukan'];
+export const STATUS = ['belum_dibuat', 'prompt_siap', 'menunggu_persetujuan', 'perlu_revisi', 'disetujui', 'terpasang'];
 
 // [kunci, label, tipe]  tipe: teks | panjang | angka | kelompok | jenis
 export const IDENTITAS = [

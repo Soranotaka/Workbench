@@ -21,6 +21,10 @@ function baca() {
   }
 }
 
+// Dipakai tombol "Buat prompt" di tab Aset.
+export const jalanTersimpan = () => baca().jalan;
+export const aturPilihan = (perubahan) => localStorage.setItem(KUNCI, JSON.stringify({ ...baca(), ...perubahan }));
+
 const nama = (k) => k.displayName || k.name || k.id;
 const opsiDari = (daftar) => daftar.map(([v, t]) => el('option', { value: v }, t));
 const huruf = (t) => t[0].toUpperCase() + t.slice(1);

@@ -10,6 +10,7 @@ import { EKSPRESI } from './prompt.js';
 import { pilihGambar, unduh } from './berkas.js';
 import { store, ubah } from './store.js';
 import { ingat, potret } from './tokoh.js';
+import { tawarkanCatat } from './tab-aset.js';
 import { el, tombol, dialog, toast } from './ui.js';
 
 const LUP = 132;
@@ -340,10 +341,12 @@ export function tampilPotret(wadah) {
       unduh(blob, berkas);
       k.disimpan = true;
       toast('Potret disimpan ke folder Download.');
-      if (!kartuNormal || !penampilan()) return;
-      const cap = JSON.stringify(kartuNormal);
-      if (cap !== JSON.stringify(normalKartu())) ubahPenampilan((a) => { a.portraitNormal = kartuNormal; });
-      await db.tulisLepas({ [kunciNormal(pilih.id, pilih.key)]: { cap, blob } });
+      if (kartuNormal && penampilan()) {
+        const cap = JSON.stringify(kartuNormal);
+        if (cap !== JSON.stringify(normalKartu())) ubahPenampilan((a) => { a.portraitNormal = kartuNormal; });
+        await db.tulisLepas({ [kunciNormal(pilih.id, pilih.key)]: { cap, blob } });
+      }
+      await tawarkanCatat(pilih.id, [{ appearance: pilih.key, kind: 'portrait', variant: pilih.ekspresi }], berkas);
     }
   }
 
