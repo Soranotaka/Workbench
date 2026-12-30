@@ -2,7 +2,7 @@
 HIDUP JOKOWI
 
 
-Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), dan penyusun lembar jalan (WB-3a). Daftar Aset menyusul.
+Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), dan penyusun lembar jalan dan potret (WB-3a, WB-3b). Daftar Aset menyusul.
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
@@ -22,12 +22,21 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - Kepala di x 64, kaki di y 120, tinggi 96 px. Bisa diubah lewat teks preset jalan: "setara 96 px", "kepala di x 64", "kaki di y 120".
 - Tinggi 96 px dihitung per arah, jadi arah yang sudah jadi tidak berubah saat arah lain diisi.
 
+- Draf baru mulai dari arah kanan. Gambar 2 baris atau lebih dipotong per baris, lalu per kolom.
+- "Bersihkan" menyala pada draf baru; draf lama tetap seperti semula sampai dicentang.
+
+## Potret
+- Kanvas 512×512: garis mata y 185, tengah mata x 247, tinggi kepala 220 px. Kualitas WebP diturunkan sampai ≤120 KB (120.000 byte).
+- Kolom opsional pada penampilan (ikut backup): `portraitNormal` = `{ w, h, scale, x, y, points }` dan `skinNo`. Disimpan saat `normal` disimpan.
+- Gambar `normal` terakhir untuk pembanding ada di `wb_main` kunci `potret:<id>:<penampilan>`, tidak ikut backup.
+
 ## Berkas
 HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, gabung/ganti),
 `js/catatan.js` (pembaca catatan Gemini), `js/store.js` + `js/db.js` (simpan otomatis),
 `js/gambar.js` (backup <-> piksel) + `js/berkas.js` (canvas, unduh, galeri),
 `js/preset.js` (preset bawaan + ubahan), `js/prompt.js` (penyusun prompt), `js/tab-prompt.js`, `js/atur-preset.js`,
 `js/sprite.js` (potong, ukur, tempatkan), `js/draf.js` (draf Susun), `js/pratinjau.js`, `js/tab-susun.js`,
+`js/potret.js` (penempatan dan pemeriksaan potret), `js/tab-potret.js`,
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.
 
 ## Uji

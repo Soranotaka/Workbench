@@ -247,6 +247,8 @@ export function bukaKartu(idAwal, objek = false, sesudah) {
         el('button', { type: 'button', disabled: i === jumlah - 1, onclick: () => geser(1) }, '▼ Turun'),
         tombol('Gandakan', () => lakukan((k) => {
           const baru = { ...salin(milik(k)), key: kunciPenampilanBaru(store.data, k) };
+          delete baru.portraitNormal; // potret dan nomor skin milik penampilan asalnya
+          delete baru.skinNo;
           k.appearances.splice(i + 1, 0, baru);
           terbuka.add('p:' + baru.key);
         })),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEL, BARIS, ANGKA, angkaPreset, analisis, potong, ukurPose, skalaSet, cerminkan, gambarSel, buatLembar, namaLembar,
+  SEL, BARIS, ANGKA, angkaPreset, analisis, potong, ukurPose, skalaSet, cerminkan, gambarSel, periksaFrame, bersihkan, buatLembar, namaLembar,
 } from '../js/sprite.js';
 import { BAWAAN } from '../js/preset.js';
 
@@ -160,4 +160,85 @@ test('angka diambil dari teks preset, kalau tidak ada pakai bawaan', () => {
   assert.deepEqual(angkaPreset(BAWAAN.find((p) => p.id === 'jalan6')), ANGKA);
   assert.deepEqual(angkaPreset({ gaya: 'Tinggi tubuh setara 90 px', teknis: 'kepala di x 60, kaki di y 118' }), { tinggi: 90, kepalaX: 60, kakiY: 118 });
   assert.deepEqual(angkaPreset(undefined), ANGKA);
+});
+
+// Dua baris pose; topi: pita terpisah sedikit di atas kepala.
+function duaBaris(daftar, { topi = false, syal = false } = {}) {
+  const g = kanvas(1000, 900);
+  daftar.forEach((isi, b) => isi.forEach((o, i) => {
+    const [cx, atas] = [(1000 / isi.length) * (i + 0.5), 60 + b * 430];
+    orang(g, cx, atas, 2, o);
+    if (topi) kotak(g, cx - 40, atas - 40, 80, 32);
+    if (syal) kotak(g, cx + 60, atas + 150, 30, 40);
+  }));
+  return g;
+}
+
+test('dua baris: urut kiri ke kanan lalu atas ke bawah, topi dan syal tidak terpecah', () => {
+  for (const hiasan of [{}, { topi: true }, { topi: true, syal: true }]) {
+    const g = duaBaris([[LANGKAH, RAPAT, LANGKAH], [RAPAT, LANGKAH]], hiasan);
+    assert.equal(analisis(g).tebakanBaris, 2);
+    const p = potong(g);
+    assert.deepEqual(p.baris.map((b) => b.jumlah), [3, 2]);
+    assert.equal(p.pose.length, 5);
+    const urut = p.pose.map((x) => [x.y0 > 0 ? 1 : 0, Math.round(x.ukur.tengah)]);
+    assert.deepEqual(urut.map(([b]) => b), [0, 0, 0, 1, 1]);
+    [167, 500, 833, 250, 750].forEach((x, i) => assert.ok(Math.abs(urut[i][1] - x) <= 3, `${urut[i]}`));
+    if (hiasan.topi) assert.equal(p.pose[3].ukur.atas, 450);
+    // Sel hanya memuat barisnya sendiri.
+    const skala = skalaSet(p.pose.map((x) => frame('a', x)), [{ id: 'a', kepala: p.kepala, skala: 1 }]).get('a');
+    for (const x of p.pose) for (const tajam of [false, true]) {
+      const b = batasSel(gambarSel(g, frame('a', x), skala, ANGKA, tajam));
+      assert.equal(b.bawah, 120);
+      assert.ok(b.bawah - b.atas <= 97, String(b.atas));
+    }
+  }
+});
+
+test('satu pose bertopi terpisah tetap satu baris; jumlah baris bisa diubah', () => {
+  const g = berjajar(2, [RAPAT, LANGKAH]);
+  kotak(g, 200, 5, 60, 28);
+  assert.equal(analisis(g).tebakanBaris, 1);
+  const rapat = duaBaris([[RAPAT, LANGKAH], [RAPAT, LANGKAH]]);
+  kotak(rapat, 245, 100, 10, 500); // menyambungkan kedua baris
+  assert.equal(potong(rapat).baris.length, 1);
+  const p = potong(rapat, [2, 2]);
+  assert.equal(p.pose.length, 4);
+  assert.ok(p.baris[1].y0 > 380 && p.baris[1].y0 <= 490, String(p.baris[1].y0));
+  assert.equal(potong(duaBaris([[RAPAT], [RAPAT]]), [0]).baris.length, 1);
+});
+
+test('frame draf lama tanpa batas baris tetap tergambar sama', () => {
+  const g = berjajar(2, [RAPAT, LANGKAH]);
+  const [{ y0, y1, ...lama }] = potong(g, 2).pose;
+  assert.deepEqual([y0, y1], [0, g.h]);
+  assert.deepEqual(gambarSel(g, frame('a', lama), 0.3), gambarSel(g, frame('a', { ...lama, y0, y1 }), 0.3));
+});
+
+test('peringatan frame hampir sama dan tinggi berbeda jauh', () => {
+  const g = berjajar(3, [RAPAT, LANGKAH, RAPAT], 1200, 600);
+  const p = potong(g, 3);
+  const sel = (tambah = {}) => p.pose.map((x, i) => gambarSel(g, { ...frame('a', x), ...(i === 1 ? tambah : {}) }, 0.2));
+  const a = periksaFrame(sel());
+  assert.deepEqual(a.mirip, [[0, 2]]);
+  assert.equal(a.tinggi, null);
+  const b = periksaFrame(sel({ skala: 0.85 }));
+  assert.ok(b.tinggi.beda > 8);
+  assert.equal(b.tinggi.daftar.length, 3);
+  assert.deepEqual(periksaFrame([]), { mirip: [], tinggi: null });
+});
+
+test('bersihkan: bintik dan pinggiran putih hilang, syal dan baju putih tetap', () => {
+  const g = kanvas(600, 600);
+  kotak(g, 198, 98, 204, 304, 255, [250, 250, 250]); // pinggiran putih 2 px
+  kotak(g, 200, 100, 200, 300, 255, [90, 40, 30]);
+  kotak(g, 200, 250, 60, 60, 255, [255, 255, 255]); // baju putih sampai ke tepi
+  kotak(g, 420, 200, 20, 20, 255, [200, 30, 30]); // ujung syal lepas
+  kotak(g, 20, 20, 4, 4); // bintik
+  const asli = g.rgba.slice();
+  const b = bersihkan(g);
+  const a = (x, y) => b.rgba[(y * 600 + x) * 4 + 3];
+  assert.deepEqual([a(21, 21), a(300, 98), a(401, 200), a(300, 401)], [0, 0, 0, 0]);
+  assert.deepEqual([a(300, 101), a(430, 210), a(202, 280), a(230, 280)], [255, 255, 255, 255]);
+  assert.deepEqual(g.rgba, asli, 'gambar asal tidak berubah');
 });

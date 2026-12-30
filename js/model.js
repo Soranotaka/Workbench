@@ -38,6 +38,16 @@ export const MONSTER = [
   ['skills', 'Jurus (satu per baris)', 'panjang'],
 ];
 
+// Penempatan potret normal pada penampilan (opsional, ikut backup): kanvas = sumber * scale + (x, y).
+// { w, h (ukuran sumber), scale, x, y, points: [mata kiri, mata kanan, puncak rambut, dagu] dalam piksel sumber }
+export function penempatanSah(p) {
+  const angka = (v) => typeof v === 'number' && Number.isFinite(v);
+  return p !== null && typeof p === 'object' && [p.w, p.h, p.scale, p.x, p.y].every(angka) && p.w > 0 && p.h > 0 && p.scale > 0
+    && Array.isArray(p.points) && p.points.length === 4
+    && p.points.every((t) => Array.isArray(t) && t.length === 2 && t.every(angka)) && p.points[3][1] > p.points[2][1];
+}
+export const nomorSkinSah = (n) => Number.isInteger(n) && n > 0;
+
 export const POLA_ID = /^[a-z0-9_]+$/;
 export const kosong = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 export const salin = (v) => JSON.parse(JSON.stringify(v));
@@ -180,6 +190,8 @@ export function validasi(data) {
         if (kunci.has(p.key)) throw new Error(`${di}: penampilan "${p.key}" ganda.`);
         kunci.add(p.key);
         periksaKolom(p, PENAMPILAN, `${di}, penampilan ${p.key}`);
+        if (p.portraitNormal != null && !penempatanSah(p.portraitNormal)) throw new Error(`${di}, penampilan ${p.key}: penempatan potret rusak.`);
+        if (p.skinNo != null && !nomorSkinSah(p.skinNo)) throw new Error(`${di}, penampilan ${p.key}: nomor skin harus bilangan bulat mulai 1.`);
       }
     }
   });
