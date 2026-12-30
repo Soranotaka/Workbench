@@ -31,6 +31,13 @@ export const OBJEK = [
   ['linkedId', 'Terhubung ke (ID)', 'teks'], ['notes', 'Catatan', 'panjang'],
 ];
 
+// Kolom tambahan opsional untuk objek berjenis monster; tidak dihitung sebagai "belum diisi".
+export const MONSTER = [
+  ['family', 'Keluarga', 'teks'], ['role', 'Peran (biasa, mini bos, bos)', 'teks'], ['shape', 'Bentuk', 'panjang'],
+  ['height', 'Tinggi', 'teks'], ['weapon', 'Senjata', 'panjang'], ['motion', 'Cara bergerak', 'panjang'],
+  ['skills', 'Jurus (satu per baris)', 'panjang'],
+];
+
 export const POLA_ID = /^[a-z0-9_]+$/;
 export const kosong = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 export const salin = (v) => JSON.parse(JSON.stringify(v));

@@ -21,11 +21,25 @@ function judul(baris) {
   return bersih(baris).replace(/^\d+\s*[.)]\s*/, '').replace(/[:\s]+$/, '').replace(/^\*+|\*+$/g, '').trim();
 }
 
-// Hasil: [{ judul, kolom: { body: '...', ... } }]. Judul '' bila tempelan tanpa "###".
-export function bacaCatatan(teks) {
+// Judul tanpa "###": **Nama** atau "1. Nama" sebaris sendiri, hanya bila cocok dengan tokoh.
+function judulPolos(baris, daftar) {
+  if (!/^(\*\*[^*]+\*\*\s*:?|\d+\s*[.)]\s*\S.*)$/.test(baris)) return '';
+  const nama = judul(baris);
+  return cocokkanTokoh(nama, daftar) ? nama : '';
+}
+
+// Hasil: [{ judul, kolom: { body: '...', ... }, ganda? }]. Judul '' bila tempelan tanpa judul.
+// "ganda" berarti satu bagian berisi label yang sama dua kali (mungkin beberapa tokoh tergabung).
+export function bacaCatatan(teks, daftarTokoh = []) {
   const hasil = [];
   let bagian = { judul: '', kolom: {} };
   let buka = null; // kolom berbentuk baris yang masih bisa berlanjut
+
+  let terlihat = new Set();
+  const lihat = (kunci) => {
+    if (terlihat.has(kunci)) bagian.ganda = true;
+    terlihat.add(kunci);
+  };
 
   const simpan = (kunci, nilai) => {
     if (tanpaIsi(nilai)) return;
@@ -44,16 +58,18 @@ export function bacaCatatan(teks) {
     const baris = asli.trim();
     const menjorok = asli.length - asli.trimStart().length;
     const kepala = baris.match(/^#{1,6}\s*(.+?)\s*#*$/);
-    if (kepala) {
+    const nama = kepala ? judul(kepala[1]) : judulPolos(baris, daftarTokoh);
+    if (kepala || nama) {
       selesai();
-      bagian = { judul: judul(kepala[1]), kolom: {} };
+      bagian = { judul: nama, kolom: {} };
+      terlihat = new Set();
       continue;
     }
     if (baris.startsWith('|')) {
       tutup();
       const sel = baris.replace(/^\||\|$/g, '').split(/(?<!\\)\|/);
       const kunci = sel.length > 1 && kunciLabel(sel[0]);
-      if (kunci) simpan(kunci, bersih(sel.slice(1).join('|')));
+      if (kunci) { lihat(kunci); simpan(kunci, bersih(sel.slice(1).join('|'))); }
       continue;
     }
     if (/^([-*_]\s*){3,}$/.test(baris)) { tutup(); continue; }
@@ -67,6 +83,7 @@ export function bacaCatatan(teks) {
     const kunci = pasangan && kunciLabel(pasangan[1]);
     if (kunci) {
       tutup();
+      lihat(kunci);
       const nilai = bersih(pasangan[2]);
       buka = { kunci, isi: nilai ? [nilai] : [], menjorok, butir, daftar: false };
       continue;
