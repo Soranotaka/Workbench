@@ -16,8 +16,9 @@ function lukisLatar(ctx, w, h) {
   for (let y = 8; y < h; y += 16) for (let x = (y % 32) + 4; x < w; x += 32) ctx.fillRect(x, y, 2, 6);
 }
 
-// Mengembalikan { simpul, isi(frames, arah, kakiY) }. frames: kanvas 128×128.
-export function buatPratinjau() {
+// Mengembalikan { simpul, isi(frames, arah, kakiY) }. frames: kanvas sel persegi.
+// melintas = false: hanya animasi di tempat.
+export function buatPratinjau(melintas = true) {
   const diam = el('canvas', { width: SEL, height: SEL, class: 'pra-diam', 'aria-label': 'Animasi di tempat' });
   const jalan = el('canvas', { width: LEBAR, height: 160, class: 'pra-jalan', 'aria-label': 'Animasi berjalan' });
   const c1 = diam.getContext('2d');
@@ -37,12 +38,13 @@ export function buatPratinjau() {
 
   function lukis() {
     const { width: w, height: h } = jalan;
-    lukisLatar(c1, SEL, SEL);
-    lukisLatar(c2, w, h);
+    lukisLatar(c1, diam.width, diam.height);
+    if (melintas) lukisLatar(c2, w, h);
     if (!frames.length) return;
     const f = frames[Math.floor(waktu) % frames.length];
-    garisKaki(c1, SEL, kakiY);
+    garisKaki(c1, diam.width, kakiY);
     c1.drawImage(f, 0, 0);
+    if (!melintas) return;
     const jauh = (waktu * LANGKAH) / frames.length;
     const lintas = (panjang) => Math.round(jauh % (panjang + SEL)) - SEL;
     let x = Math.round((w - SEL) / 2);
@@ -70,7 +72,7 @@ export function buatPratinjau() {
   }, 'lebar');
   const simpul = el('section', { class: 'panel bagian' },
     el('h2', {}, 'Pratinjau'),
-    diam, jalan, jeda,
+    diam, melintas ? jalan : '', jeda,
     el('label', {}, teksMs, el('input', {
       type: 'range', min: 60, max: 300, step: 10, value: atur.ms,
       oninput: (e) => {
@@ -88,6 +90,8 @@ export function buatPratinjau() {
     simpul,
     isi(baru, arahBaru, kaki) {
       frames = baru;
+      const sisi = baru[0]?.width ?? SEL;
+      if (diam.width !== sisi) diam.width = diam.height = sisi;
       if (!hidup) requestAnimationFrame(detak); // baru dimulai sesudah terpasang di layar
       hidup = true;
       kakiY = kaki;

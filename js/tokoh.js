@@ -7,6 +7,7 @@ import { store, ubah, simpan, catatPerubahan, padaStatus } from './store.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
 import { bukaTempelCatatan, bukaTempelEkspresi } from './tempel.js';
 import { EKSPRESI } from './prompt.js';
+import { pindahDrafTempur } from './draf.js';
 
 const saring = { jenis: 'tokoh', cari: '', kelompok: '', zona: '', guild: '', belum: false };
 const riwayat = new Map(); // id kartu -> daftar fungsi pembatal
@@ -330,7 +331,12 @@ export function bukaKartu(idAwal, objek = false, sesudah) {
       },
     }]);
     if (!ya || masukan.value === id) return;
+    const penampilan = objek ? ['dasar'] : [...new Set(['p1', ...(cariKartu(id, false).appearances ?? []).map((p) => p.key)])];
     gantiId(store.data, id, masukan.value);
+    pindahDrafTempur(id, masukan.value, penampilan).catch((e) => {
+      console.warn(e);
+      toast('Draf lembar tempur gagal dipindah ke ID baru.', { lama: 8000 });
+    });
     riwayat.clear(); // potret lama masih memuat ID lama
     id = masukan.value;
     ubah();
