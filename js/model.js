@@ -1,0 +1,276 @@
+// Skema data, validasi, migrasi, gabung/ganti. Tanpa DOM supaya bisa diuji di Node.
+export const VERSI = 1;
+
+export const KELOMPOK = {
+  protagonis: 'Protagonis', companion: 'Companion', npc_bernama: 'NPC bernama',
+  npc_pengisi: 'NPC pengisi', dunia_nyata: 'Dunia nyata',
+};
+export const JENIS_OBJEK = { monster: 'Monster', latar: 'Latar', prop: 'Prop', ubin: 'Ubin', faceless: 'Faceless' };
+const JENIS_ASET = ['portrait', 'walk', 'idle', 'combat', 'skill', 'reference', 'other'];
+const KEBUTUHAN = ['diperlukan', 'tidak', 'belum_ditentukan'];
+const STATUS = ['belum_dibuat', 'prompt_siap', 'menunggu_persetujuan', 'perlu_revisi', 'disetujui', 'terpasang'];
+
+// [kunci, label, tipe]  tipe: teks | panjang | angka | kelompok | jenis
+export const IDENTITAS = [
+  ['castNo', 'Nomor cast', 'angka'], ['name', 'Nama lengkap', 'teks'], ['displayName', 'Nama tampilan', 'teks'],
+  ['group', 'Kelompok', 'kelompok'], ['debutZone', 'Zona debut', 'angka'], ['guild', 'Guild', 'teks'],
+  ['personality', 'Kepribadian', 'panjang'],
+];
+export const CIRI = [
+  ['gender', 'Jenis kelamin', 'teks'], ['age', 'Usia', 'teks'], ['body', 'Tubuh', 'panjang'], ['hair', 'Rambut', 'panjang'],
+  ['eyes', 'Mata', 'panjang'], ['skin', 'Kulit', 'panjang'], ['marks', 'Ciri khas', 'panjang'], ['faceRef', 'Acuan wajah', 'teks'],
+];
+export const PENAMPILAN = [
+  ['name', 'Nama penampilan', 'teks'], ['fromZone', 'Mulai zona', 'angka'], ['clothing', 'Pakaian', 'panjang'],
+  ['accessories', 'Aksesori', 'panjang'], ['palette', 'Palet warna', 'panjang'], ['weapon', 'Senjata', 'panjang'],
+  ['prohibitions', 'Larangan', 'panjang'], ['traitExceptions', 'Pengecualian ciri tetap', 'panjang'], ['bodyRef', 'Acuan badan', 'teks'],
+];
+export const OBJEK = [
+  ['type', 'Jenis', 'jenis'], ['name', 'Nama', 'teks'], ['zone', 'Zona', 'angka'], ['description', 'Deskripsi', 'panjang'],
+  ['palette', 'Palet warna', 'panjang'], ['prohibitions', 'Larangan', 'panjang'], ['ref', 'Acuan', 'teks'],
+  ['linkedId', 'Terhubung ke (ID)', 'teks'], ['notes', 'Catatan', 'panjang'],
+];
+
+export const POLA_ID = /^[a-z0-9_]+$/;
+export const kosong = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+export const salin = (v) => JSON.parse(JSON.stringify(v));
+
+export function dataKosong() {
+  return { app: 'workbench', wbVersion: VERSI, exportedAt: '', characters: [], objects: [], assets: [], presets: [], settings: {} };
+}
+
+export function idDariNama(nama) {
+  return String(nama).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+export function idTerpakai(data, id) {
+  return data.characters.some((c) => c.id === id) || data.objects.some((o) => o.id === id);
+}
+
+export function tokohBaru(id, displayName) {
+  const c = { id, castNo: null, name: '', displayName, group: '', debutZone: null, guild: '', personality: '', traits: {}, appearances: [], notes: '' };
+  for (const [k] of CIRI) c.traits[k] = '';
+  c.appearances.push(penampilanBaru('p1'));
+  return c;
+}
+export function penampilanBaru(key) {
+  const p = { key };
+  for (const [k, , tipe] of PENAMPILAN) p[k] = tipe === 'angka' ? null : '';
+  return p;
+}
+export function objekBaru(id, name) {
+  return { id, type: '', name, zone: null, description: '', palette: '', prohibitions: '', ref: '', linkedId: '', notes: '' };
+}
+export function kunciPenampilanBaru(data, tokoh) {
+  const dipakai = new Set((tokoh.appearances || []).map((p) => p.key));
+  for (const a of data.assets) if (a.ownerId === tokoh.id) dipakai.add(a.appearance);
+  let n = 1;
+  while (dipakai.has('p' + n)) n++;
+  return 'p' + n;
+}
+
+// Jumlah kolom yang belum diisi. Catatan, pengecualian ciri, dan tautan memang boleh kosong.
+export function hitungKosong(kartu, objek = false) {
+  const n = (isi, daftar, abaikan = []) => daftar.filter(([k]) => !abaikan.includes(k) && kosong(isi?.[k])).length;
+  if (objek) return n(kartu, OBJEK, ['notes', 'linkedId']);
+  const tampil = kartu.appearances || [];
+  return n(kartu, IDENTITAS) + n(kartu.traits, CIRI)
+    + (tampil.length ? tampil.reduce((t, p) => t + n(p, PENAMPILAN, ['traitExceptions']), 0) : 1);
+}
+
+// ---------- Ganti ID ----------
+export function gantiId(data, lama, baru) {
+  if (!POLA_ID.test(baru)) throw new Error('ID hanya boleh huruf kecil, angka, dan garis bawah.');
+  if (lama !== baru && idTerpakai(data, baru)) throw new Error('ID itu sudah dipakai.');
+  const petaAset = new Map();
+  for (const a of data.assets) {
+    if (a.ownerId !== lama) continue;
+    a.ownerId = baru;
+    if (a.id.startsWith(lama + ':')) {
+      const id = baru + a.id.slice(lama.length);
+      petaAset.set(a.id, id);
+      a.id = id;
+    }
+  }
+  const ganti = (o, k) => {
+    if (!o) return;
+    if (o[k] === lama) o[k] = baru;
+    else if (petaAset.has(o[k])) o[k] = petaAset.get(o[k]);
+  };
+  for (const c of data.characters) {
+    ganti(c, 'id');
+    ganti(c.traits, 'faceRef');
+    for (const p of c.appearances || []) ganti(p, 'bodyRef');
+  }
+  for (const o of data.objects) { ganti(o, 'id'); ganti(o, 'linkedId'); ganti(o, 'ref'); }
+}
+
+// ---------- Migrasi & validasi ----------
+// Kunci = versi asal. Versi 1 adalah yang pertama, jadi belum ada langkah.
+const MIGRASI = {};
+
+export function migrasi(data, sampai = VERSI, langkah = MIGRASI) {
+  let v = data.wbVersion;
+  if (!Number.isInteger(v) || v < 1) throw new Error('Nomor versi data (wbVersion) tidak ada atau salah.');
+  if (v > sampai) throw new Error('Data ini dibuat oleh Workbench yang lebih baru. Perbarui halaman dulu.');
+  while (v < sampai) {
+    if (!langkah[v]) throw new Error(`Tidak tahu cara memperbarui data versi ${v}.`);
+    data = { ...langkah[v](data), wbVersion: ++v };
+  }
+  return data;
+}
+
+const objekBiasa = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function periksaKolom(o, daftar, di) {
+  for (const [k, label, tipe] of daftar) {
+    const v = o[k];
+    if (v === undefined || v === null) continue;
+    if (tipe === 'angka') {
+      if (typeof v !== 'number') throw new Error(`${di}: "${label}" harus berupa angka atau null.`);
+      continue;
+    }
+    if (typeof v !== 'string') throw new Error(`${di}: "${label}" harus berupa teks.`);
+    const pilihan = tipe === 'kelompok' ? KELOMPOK : tipe === 'jenis' ? JENIS_OBJEK : null;
+    if (pilihan && v !== '' && !Object.hasOwn(pilihan, v)) throw new Error(`${di}: "${label}" berisi nilai tidak dikenal "${v}".`);
+  }
+}
+
+export function validasi(data) {
+  if (!objekBiasa(data) || data.app !== 'workbench') throw new Error('Ini bukan backup Workbench.');
+  for (const k of ['characters', 'objects', 'assets', 'presets']) {
+    if (!Array.isArray(data[k])) throw new Error(`Bagian "${k}" rusak atau tidak ada.`);
+  }
+  if (!objekBiasa(data.settings)) throw new Error('Bagian "settings" rusak.');
+
+  const ids = new Set();
+  const periksaId = (o, di) => {
+    if (!objekBiasa(o)) throw new Error(`${di} rusak.`);
+    if (typeof o.id !== 'string' || !POLA_ID.test(o.id)) throw new Error(`${di}: ID "${o.id ?? ''}" tidak sah (hanya huruf kecil, angka, garis bawah).`);
+    if (ids.has(o.id)) throw new Error(`ID "${o.id}" dipakai dua kali.`);
+    ids.add(o.id);
+  };
+
+  data.characters.forEach((c, i) => {
+    periksaId(c, `Tokoh ke-${i + 1}`);
+    const di = `Tokoh "${c.id}"`;
+    periksaKolom(c, IDENTITAS, di);
+    periksaKolom(c, [['notes', 'Catatan', 'teks']], di);
+    if (c.traits != null) {
+      if (!objekBiasa(c.traits)) throw new Error(`${di}: ciri tetap rusak.`);
+      periksaKolom(c.traits, CIRI, di);
+    }
+    if (c.appearances != null) {
+      if (!Array.isArray(c.appearances)) throw new Error(`${di}: daftar penampilan rusak.`);
+      const kunci = new Set();
+      for (const p of c.appearances) {
+        if (!objekBiasa(p) || typeof p.key !== 'string' || !p.key) throw new Error(`${di}: ada penampilan tanpa "key".`);
+        if (kunci.has(p.key)) throw new Error(`${di}: penampilan "${p.key}" ganda.`);
+        kunci.add(p.key);
+        periksaKolom(p, PENAMPILAN, `${di}, penampilan ${p.key}`);
+      }
+    }
+  });
+  data.objects.forEach((o, i) => {
+    periksaId(o, `Objek ke-${i + 1}`);
+    periksaKolom(o, OBJEK, `Objek "${o.id}"`);
+  });
+
+  const aset = new Set();
+  data.assets.forEach((a, i) => {
+    if (!objekBiasa(a) || typeof a.id !== 'string' || !a.id || typeof a.ownerId !== 'string') throw new Error(`Aset ke-${i + 1} rusak.`);
+    if (aset.has(a.id)) throw new Error(`Aset "${a.id}" ganda.`);
+    aset.add(a.id);
+    for (const [k, sah] of [['kind', JENIS_ASET], ['need', KEBUTUHAN], ['status', STATUS]]) {
+      if (!kosong(a[k]) && !sah.includes(a[k])) throw new Error(`Aset "${a.id}": "${k}" berisi nilai tidak dikenal "${a[k]}".`);
+    }
+  });
+  return data;
+}
+
+// Teks tempelan -> data sah. Kolom tak dikenal dibiarkan apa adanya.
+export function bacaBackup(teks) {
+  const bersih = String(teks).replace(/^\uFEFF/, '').trim();
+  if (!bersih) throw new Error('Kotak masih kosong. Tempel teks backup dulu.');
+  let data;
+  try {
+    data = JSON.parse(bersih);
+  } catch {
+    throw new Error('Teks rusak atau terpotong, jadi tidak bisa dibaca. Salin ulang seluruh backup.');
+  }
+  if (!objekBiasa(data) || data.app !== 'workbench') throw new Error('Ini bukan backup Workbench.');
+  data = migrasi(data);
+  if (!Array.isArray(data.characters)) throw new Error('Bagian "characters" rusak atau tidak ada.');
+  for (const k of ['objects', 'assets', 'presets']) data[k] ??= [];
+  data.settings ??= {};
+  return validasi(data);
+}
+
+// ---------- Banding, gabung, ganti ----------
+function stabil(v) {
+  if (Array.isArray(v)) return '[' + v.map(stabil).join(',') + ']';
+  if (objekBiasa(v)) return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stabil(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+
+const semuaKartu = (d) => [...d.characters, ...d.objects];
+
+export function banding(lama, baru) {
+  const peta = (d) => new Map([
+    ...d.characters.map((c) => [c.id, ['tokoh', c]]),
+    ...d.objects.map((o) => [o.id, ['objek', o]]),
+  ]);
+  const a = peta(lama);
+  const b = peta(baru);
+  const hasil = { baru: [], berubah: [], sama: [], hilang: [] };
+  for (const [id, isi] of b) {
+    if (!a.has(id)) hasil.baru.push(isi[1]);
+    else hasil[stabil(a.get(id)) === stabil(isi) ? 'sama' : 'berubah'].push(isi[1]);
+  }
+  for (const [id, isi] of a) if (!b.has(id)) hasil.hilang.push(isi[1]);
+  const idAset = new Set(baru.assets.map((x) => x.id));
+  hasil.asetHilang = lama.assets.filter((x) => !idAset.has(x.id)).length;
+  return hasil;
+}
+
+function gabungDaftar(lama, baru) {
+  const kunci = (x) => x?.id ?? stabil(x);
+  const masuk = new Map(baru.map((x) => [kunci(x), x]));
+  const hasil = lama.map((x) => {
+    const k = kunci(x);
+    if (!masuk.has(k)) return x;
+    const y = masuk.get(k);
+    masuk.delete(k);
+    return y;
+  });
+  return [...hasil, ...masuk.values()];
+}
+
+// Data tempelan menang per kartu; kartu yang hanya ada di sini tetap ada.
+export function gabung(lama, baru) {
+  // Kartu yang pindah jenis (tokoh <-> objek) dibuang dari tempat lamanya.
+  const idTokoh = new Set(baru.characters.map((c) => c.id));
+  const idObjek = new Set(baru.objects.map((o) => o.id));
+  return salin({
+    ...lama,
+    ...baru,
+    characters: gabungDaftar(lama.characters.filter((c) => !idObjek.has(c.id)), baru.characters),
+    objects: gabungDaftar(lama.objects.filter((o) => !idTokoh.has(o.id)), baru.objects),
+    assets: gabungDaftar(lama.assets, baru.assets),
+    presets: gabungDaftar(lama.presets, baru.presets),
+    settings: { ...lama.settings, ...baru.settings },
+  });
+}
+
+export const gantiSemua = (lama, baru) => salin(baru);
+export const jumlahKartu = (d) => semuaKartu(d).length;
+
+export function waktuLokal(t = new Date()) {
+  const d2 = (n) => String(n).padStart(2, '0');
+  const z = -t.getTimezoneOffset();
+  return `${t.getFullYear()}-${d2(t.getMonth() + 1)}-${d2(t.getDate())}T${d2(t.getHours())}:${d2(t.getMinutes())}:${d2(t.getSeconds())}`
+    + `${z < 0 ? '-' : '+'}${d2(Math.floor(Math.abs(z) / 60))}:${d2(Math.abs(z) % 60)}`;
+}
+
+export const teksBackup = (data, t = new Date()) => JSON.stringify({ ...data, exportedAt: waktuLokal(t) });

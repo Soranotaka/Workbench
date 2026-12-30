@@ -1,0 +1,146 @@
+// Bagian Backup di tab Aset: salin, pulihkan, kembalikan.
+import { bacaBackup, banding, gabung, gantiSemua, jumlahKartu, teksBackup } from './model.js';
+import { store, pulihkan, ambilSebelum, simpan } from './store.js';
+import { el, tombol, layar, dialog, toast } from './ui.js';
+import { lupakanRiwayat } from './tokoh.js';
+
+const HARI = 24 * 60 * 60 * 1000;
+const ukuran = (teks) => {
+  const b = new TextEncoder().encode(teks).length;
+  return b < 1024 ? `${b} byte` : `${(b / 1024).toFixed(1).replace('.', ',')} KB`;
+};
+let segarkan = () => {};
+
+export function tampilBackup(wadah) {
+  const kotak = el('section', { class: 'panel bagian' });
+  wadah.append(kotak);
+  segarkan = () => {
+    const { lastBackupAt, changes, since } = store.meta;
+    const acuan = lastBackupAt ?? since;
+    const perlu = jumlahKartu(store.data) > 0 && (changes > 20 || (acuan !== null && Date.now() - acuan > 7 * HARI));
+    kotak.replaceChildren(
+      el('h2', {}, 'Backup'),
+      el('p', { class: 'peringatan' }, 'Menghapus data situs di browser akan menghapus data Workbench dan save game sekaligus. Salin backup dulu.'),
+      el('p', {}, 'Backup terakhir: ', lastBackupAt
+        ? new Date(lastBackupAt).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+        : el('span', { class: 'redup' }, 'belum pernah')),
+      el('p', {}, `Perubahan sejak itu: ${changes}`),
+      perlu ? el('p', { class: 'ingat', role: 'status' }, 'Waktunya backup: tekan "Salin backup".') : '',
+      tombol('Salin backup', salinBackup, 'utama lebar'),
+      tombol('Pulihkan', bukaPulihkan, 'lebar'),
+      store.adaSebelum ? tombol('Kembalikan data sebelum pemulihan', kembalikan, 'lebar') : '',
+    );
+  };
+  segarkan();
+}
+
+function sudahDisalin(perubahanSaatDisalin) {
+  store.meta.lastBackupAt = Date.now();
+  store.meta.changes -= perubahanSaatDisalin;
+  store.meta.since = null;
+  simpan();
+  segarkan();
+}
+
+async function salinBackup() {
+  const teks = teksBackup(store.data);
+  const n = store.meta.changes;
+  const info = `${jumlahKartu(store.data)} kartu, ${ukuran(teks)}`;
+  try {
+    await navigator.clipboard.writeText(teks);
+    sudahDisalin(n);
+    toast(`Backup disalin: ${info}. Tempel ke catatan atau chat pribadi.`, { lama: 8000 });
+  } catch {
+    const kotak = el('textarea', { class: 'kotak-tempel', readonly: true, value: teks });
+    const janji = dialog('Salin manual', [el('p', {}, `${info}. Teks sudah terpilih: tekan lama lalu Salin.`), kotak],
+      [{ label: 'Tutup' }, { label: 'Sudah saya salin', nilai: true, kelas: 'utama' }]);
+    kotak.focus();
+    kotak.select();
+    if (await janji) sudahDisalin(n);
+  }
+}
+
+export function bukaPulihkan() {
+  const halaman = layar('Pulihkan');
+  let tertahan = null; // tempelan besar tidak dimasukkan ke kotak supaya HP tidak macet
+  const salah = el('p', { class: 'bahaya', role: 'alert' });
+  const kotak = el('textarea', {
+    class: 'kotak-tempel', placeholder: 'Tempel teks backup di sini', spellcheck: 'false', autocomplete: 'off',
+    oninput: () => { tertahan = null; salah.textContent = ''; },
+    onpaste: (e) => {
+      const teks = e.clipboardData?.getData('text/plain') ?? '';
+      if (teks.length < 20000) return;
+      e.preventDefault();
+      tertahan = teks;
+      salah.textContent = '';
+      kotak.value = `Teks diterima (${ukuran(teks)}). Tekan "Periksa".`;
+    },
+  });
+  halaman.isi.append(kotak, salah, tombol('Periksa', () => {
+    let baru;
+    try {
+      baru = bacaBackup(tertahan ?? kotak.value);
+    } catch (e) {
+      salah.textContent = e.message + ' Data tidak diubah.';
+      return;
+    }
+    ringkasan(baru);
+  }, 'utama lebar'));
+
+  function ringkasan(baru) {
+    const h = banding(store.data, baru);
+    const nama = (daftar) => (daftar.length
+      ? el('p', { class: 'ket' }, daftar.slice(0, 8).map((k) => k.displayName || k.name || k.id).join(', ')
+        + (daftar.length > 8 ? `, dan ${daftar.length - 8} lainnya` : ''))
+      : '');
+    let sedang = false;
+    const terapkan = async (cara, pesan) => {
+      if (sedang) return;
+      sedang = true;
+      try {
+        await pulihkan(cara(store.data, baru));
+      } catch (e) {
+        sedang = false;
+        return toast(e.bentrok ? 'Data berubah di tab lain. Muat ulang halaman, lalu coba lagi.' : 'Gagal menyimpan. Data tidak diubah.');
+      }
+      lupakanRiwayat();
+      halaman.tutup();
+      segarkanAset();
+      toast(pesan);
+    };
+    halaman.isi.replaceChildren(
+      el('div', { class: 'panel bagian' },
+        el('h2', {}, 'Ringkasan'),
+        el('p', {}, `Kartu baru: ${h.baru.length}`), nama(h.baru),
+        el('p', {}, `Berubah: ${h.berubah.length}`), nama(h.berubah),
+        el('p', {}, `Sama: ${h.sama.length}`),
+        el('p', { class: h.hilang.length ? 'bahaya' : '' }, `Akan hilang bila "Ganti semua": ${h.hilang.length}`), nama(h.hilang),
+        h.asetHilang ? el('p', { class: 'bahaya' }, `Catatan aset yang hilang bila "Ganti semua": ${h.asetHilang}`) : ''),
+      el('p', { class: 'ket' }, 'Gabungkan: kartu dari tempelan menang, kartu lain tetap ada. Ganti semua: data menjadi persis seperti tempelan.'),
+      tombol('Gabungkan', () => terapkan(gabung, 'Data digabungkan.'), 'utama lebar'),
+      tombol('Ganti semua', () => terapkan(gantiSemua, 'Data diganti.'), 'merah lebar'),
+      tombol('Batal', () => halaman.tutup(), 'lebar'),
+    );
+    halaman.isi.scrollTop = 0;
+  }
+}
+
+async function kembalikan() {
+  const lama = await ambilSebelum();
+  if (!lama) return;
+  const ya = await dialog('Kembalikan data?', el('p', {},
+    `Data diganti dengan salinan sebelum pemulihan (${jumlahKartu(lama)} kartu). Data sekarang (${jumlahKartu(store.data)} kartu) disimpan sebagai gantinya, jadi bisa ditukar balik.`),
+  [{ label: 'Batal' }, { label: 'Kembalikan', nilai: true, kelas: 'utama' }]);
+  if (!ya) return;
+  try {
+    await pulihkan(lama);
+  } catch {
+    return toast('Gagal mengembalikan. Data tidak diubah.');
+  }
+  lupakanRiwayat();
+  segarkanAset();
+  toast('Data dikembalikan.');
+}
+
+let segarkanAset = () => {};
+export const aturPenyegar = (f) => { segarkanAset = f; };
