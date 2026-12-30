@@ -1,10 +1,11 @@
 // Draf Susun: satu draf aktif di IndexedDB, terpisah dari data utama. Juga membaca gambar sumber.
-// Draf: { id, appearance, n, arah, cermin, tajam, bentukGame, sumber: [...], frame: { bawah, kiri, kanan, atas } }
-//   sumber: { id, arah, w, h, jumlah, garis, kepala, skala, latar, tepi, ganti, mini }
-//   frame:  { id, s (id sumber), x0, x1, ukur, balik, dx, dy, skala }
+// Draf: { id, appearance, n, arah, cermin, tajam, bersihkan, bentukGame, sumber: [...], frame: { bawah, kiri, kanan, atas } }
+//   sumber: { id, arah, w, h, baris: [{ y0, y1, garis, jumlah }], kepala, skala, latar, tepi, ganti, mini }
+//   (draf lama: jumlah dan garis langsung di sumber, tanpa baris, y0, y1, dan bersihkan)
+//   frame:  { id, s (id sumber), x0, x1, y0, y1, ukur, balik, dx, dy, skala }
 import * as db from './db.js';
 import { salin } from './model.js';
-import { analisis, BARIS } from './sprite.js';
+import { analisis, bersihkan, BARIS } from './sprite.js';
 
 const KUNCI = 'susun';
 const kunciGambar = (id) => `${KUNCI}:${id}`;
@@ -12,7 +13,7 @@ const SISI_MAKS = 2048;
 const SISI_MINI = 480;
 
 export const drafBaru = (id, appearance, n) => ({
-  id, appearance, n, arah: 'bawah', cermin: true, tajam: false, bentukGame: false,
+  id, appearance, n, arah: 'kanan', cermin: true, tajam: false, bersihkan: true, bentukGame: false,
   sumber: [], frame: Object.fromEntries(BARIS.map((a) => [a, []])),
 });
 
@@ -29,6 +30,7 @@ export function simpanDraf(draf, { baru = {}, buang = [] } = {}) {
   for (const id of buang) {
     isi[kunciGambar(id)] = undefined;
     piksel.delete(id);
+    piksel.delete(id + BERSIH);
   }
   const tugas = antre.then(() => db.tulisLepas(isi));
   antre = tugas.catch(() => {});
@@ -37,6 +39,7 @@ export function simpanDraf(draf, { baru = {}, buang = [] } = {}) {
 
 // ---------- Piksel sumber ----------
 // Paling banyak dua gambar terbuka di memori, sisanya dibaca lagi dari IndexedDB bila perlu.
+const BERSIH = ':bersih';
 const piksel = new Map();
 function ingat(id, gambar) {
   piksel.delete(id);
@@ -45,7 +48,8 @@ function ingat(id, gambar) {
   return gambar;
 }
 
-export async function ambilPiksel(id) {
+export async function ambilPiksel(id, bersih = false) {
+  if (bersih) return piksel.has(id + BERSIH) ? ingat(id + BERSIH, piksel.get(id + BERSIH)) : ingat(id + BERSIH, bersihkan(await ambilPiksel(id)));
   if (piksel.has(id)) return ingat(id, piksel.get(id));
   await antre;
   const [blob] = await db.ambil(kunciGambar(id));
@@ -69,17 +73,29 @@ async function keKanvas(berkas) {
   return { kanvas, gambar: { rgba: ctx.getImageData(0, 0, w, h).data, w, h } };
 }
 
+function buatMini(kanvas, sisi) {
+  const k = Math.min(1, sisi / Math.max(kanvas.width, kanvas.height));
+  const kecil = document.createElement('canvas');
+  kecil.width = Math.max(1, Math.round(kanvas.width * k));
+  kecil.height = Math.max(1, Math.round(kanvas.height * k));
+  kecil.getContext('2d').drawImage(kanvas, 0, 0, kecil.width, kecil.height);
+  return kecil.toDataURL('image/png');
+}
+
+// Gambar untuk Potret: hanya di memori, tidak disimpan ke draf.
+export async function bacaPotret(berkas) {
+  const { kanvas, gambar } = await keKanvas(berkas);
+  const mini = buatMini(kanvas, 1024);
+  kanvas.width = 0;
+  return { gambar, mini };
+}
+
 // Berkas dari galeri -> piksel yang sudah dikecilkan, PNG-nya, dan gambar mini untuk layar.
 export async function bacaSumber(berkas) {
   const { kanvas, gambar } = await keKanvas(berkas);
   const { w, h } = gambar;
   const blob = await new Promise((ok, gagal) => kanvas.toBlob((b) => (b ? ok(b) : gagal(new Error('Gambar gagal dibaca.'))), 'image/png'));
-  const k = Math.min(1, SISI_MINI / Math.max(w, h));
-  const kecil = document.createElement('canvas');
-  kecil.width = Math.max(1, Math.round(w * k));
-  kecil.height = Math.max(1, Math.round(h * k));
-  kecil.getContext('2d').drawImage(kanvas, 0, 0, kecil.width, kecil.height);
-  const mini = kecil.toDataURL('image/png');
+  const mini = buatMini(kanvas, SISI_MINI);
   kanvas.width = 0;
   const id = crypto.randomUUID();
   ingat(id, gambar);

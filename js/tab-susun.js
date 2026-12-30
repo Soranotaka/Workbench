@@ -1,11 +1,12 @@
-// Tab Susun: gambar berisi beberapa pose -> potong, samakan, atur, pratinjau -> lembar jalan PNG.
-import { SEL, BARIS, POSE_MAKS, angkaPreset, potong, skalaSet, cerminkan, gambarSel, buatLembar, namaLembar } from './sprite.js';
+// Tab Susun, mode Lembar jalan: gambar berisi beberapa pose -> potong, samakan, atur, pratinjau -> lembar jalan PNG.
+import { SEL, BARIS, POSE_MAKS, BARIS_MAKS, angkaPreset, potong, periksaFrame, skalaSet, cerminkan, gambarSel, buatLembar, namaLembar } from './sprite.js';
 import { drafBaru, muatDraf, simpanDraf, ambilPiksel, bacaSumber } from './draf.js';
 import { buatPratinjau } from './pratinjau.js';
 import { ARAH, walkBawaan } from './prompt.js';
 import { cariPreset } from './preset.js';
 import { pilihGambar, unduh } from './berkas.js';
 import { store } from './store.js';
+import { tampilPotret } from './tab-potret.js';
 import { el, tombol, dialog, toast } from './ui.js';
 
 const nama = (k) => k.displayName || k.name || k.id;
@@ -14,6 +15,9 @@ const opsi = (daftar) => daftar.map(([v, t]) => el('option', { value: v }, t));
 const frameBaru = (s, p) => ({ id: crypto.randomUUID(), s, ...p, balik: false, dx: 0, dy: 0, skala: 1 });
 const batasi = (v) => Math.min(2, Math.max(0.5, Math.round(v * 100) / 100));
 const persen = (v) => `${Math.round(v * 100)}%`;
+const angkaSampai = (n) => opsi(Array.from({ length: n }, (_, k) => [String(k + 1), String(k + 1)]));
+// Draf lama hanya mengenal satu baris.
+const barisSumber = (s) => s.baris ?? [{ y0: 0, y1: s.h, garis: s.garis, jumlah: s.jumlah }];
 const adaIsi = (d) => d.sumber.length > 0;
 
 function kanvasSel(rgba) {
@@ -28,14 +32,33 @@ let sibuk = '';
 let antre = Promise.resolve();
 const sel = new Map(); // hasil gambar tiap frame
 
+let mode = 'jalan'; // jalan | potret
+
 export function tampilSusun(wadah) {
-  const kepala = el('div');
   const isi = el('div');
-  wadah.append(el('h1', {}, 'Susun'), kepala, isi);
+  const pilihan = el('div', { class: 'belah' });
+  const gambar = () => {
+    pilihan.replaceChildren(...[['jalan', 'Lembar jalan'], ['potret', 'Potret']].map(([v, t]) => el('button', {
+      type: 'button', class: v === mode ? 'utama' : '', 'aria-pressed': String(v === mode),
+      onclick: () => { if (v !== mode) { mode = v; gambar(); } },
+    }, t)));
+    const baru = el('div'); // wadah baru, supaya sisa pekerjaan mode sebelumnya tidak ikut tampil
+    isi.replaceChildren(baru);
+    (mode === 'potret' ? tampilPotret : tampilJalan)(baru);
+  };
+  wadah.append(el('h1', {}, 'Susun'));
   if (!store.data.characters.length) {
-    kepala.append(el('p', { class: 'panel bagian' }, 'Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
+    wadah.append(el('p', { class: 'panel bagian' }, 'Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
     return;
   }
+  wadah.append(pilihan, isi);
+  gambar();
+}
+
+function tampilJalan(wadah) {
+  const kepala = el('div');
+  const isi = el('div');
+  wadah.append(kepala, isi);
   const potongan = el('div');
   const aturan = el('div');
   const simpanan = el('div');
@@ -83,9 +106,9 @@ export function tampilSusun(wadah) {
     const skala = skalaSet(asal(arah), d.sumber, a.tinggi);
     const hasil = [];
     for (const f of frames) {
-      const k = JSON.stringify([f.id, f.x0, f.balik, f.dx, f.dy, f.skala, skala.get(f.s), a, d.tajam]);
+      const k = JSON.stringify([f.id, f.x0, f.balik, f.dx, f.dy, f.skala, skala.get(f.s), a, d.tajam, !!d.bersihkan]);
       if (!sel.has(k)) {
-        const px = await ambilPiksel(f.s);
+        const px = await ambilPiksel(f.s, d.bersihkan);
         if (sel.size > 200) sel.clear();
         sel.set(k, gambarSel(px, f, skala.get(f.s), a, d.tajam));
       }
@@ -139,7 +162,7 @@ export function tampilSusun(wadah) {
       }
       const buang = d.sumber.map((s) => s.id);
       const c = characters.find((x) => x.id === id);
-      d = { ...drafBaru(id, appearance ?? c?.appearances?.[0]?.key ?? '', id === d.id ? d.n : frameBawaan(id)), tajam: d.tajam };
+      d = { ...drafBaru(id, appearance ?? c?.appearances?.[0]?.key ?? '', id === d.id ? d.n : frameBawaan(id)), tajam: d.tajam, bersihkan: d.bersihkan ?? true };
       terpilih = null;
       sel.clear();
       simpan({ buang });
@@ -163,7 +186,7 @@ export function tampilSusun(wadah) {
       centang('Kiri = kanan dibalik', 'cermin'),
       dicerminkan(d.arah)
         ? el('p', { class: 'ingat' }, 'Arah kiri dibuat otomatis dari arah kanan. Matikan centang di atas bila ingin mengisinya sendiri.')
-        : tombol('Pilih gambar', () => {
+        : tombol(`Pilih gambar untuk arah ${ARAH[d.arah].toUpperCase()}`, () => {
           const [draf, arah] = [d, d.arah];
           pilihGambar((berkas) => tambah(draf, arah, berkas), true);
         }, 'utama lebar'),
@@ -172,8 +195,8 @@ export function tampilSusun(wadah) {
     for (const b of kepala.querySelectorAll('button')) b.disabled = !!sibuk;
   }
 
-  const buatSumber = (b, arah, p, jumlah, ganti = false) => ({
-    id: b.id, arah, w: b.gambar.w, h: b.gambar.h, jumlah, garis: p.garis, kepala: p.kepala, skala: 1,
+  const buatSumber = (b, arah, p, ganti = false) => ({
+    id: b.id, arah, w: b.gambar.w, h: b.gambar.h, baris: p.baris, kepala: p.kepala, skala: 1,
     latar: b.hasil.latar, tepi: b.hasil.tepi, ganti, mini: b.mini,
   });
 
@@ -192,12 +215,12 @@ export function tampilSusun(wadah) {
       if (d !== draf) return;
       const b = await bacaAman(berkas);
       if (!b || d !== draf) return;
-      const p = potong(b.gambar, b.hasil.tebakan, b.hasil);
+      const p = potong(b.gambar, null, b.hasil);
       if (!p.pose.length) {
         toast(`Tidak ada tokoh yang terlihat di "${berkas.name}".`, { lama: 8000 });
         return;
       }
-      d.sumber.push(buatSumber(b, arah, p, b.hasil.tebakan));
+      d.sumber.push(buatSumber(b, arah, p));
       d.frame[arah].push(...p.pose.map((x) => frameBaru(b.id, x)));
       await berubah({ [b.id]: b.blob });
     }));
@@ -209,7 +232,26 @@ export function tampilSusun(wadah) {
     s.tepi ? el('p', { class: 'peringatan' }, 'Tokoh terpotong di tepi gambar.') : '',
   ];
   const gambarMini = (s) => el('div', { class: 'mini papan' }, el('img', { src: s.mini, alt: 'Gambar sumber' }),
-    s.garis.slice(1, -1).map((x) => el('i', { style: `left:${(x / s.w) * 100}%` })));
+    barisSumber(s).map((b, i) => [
+      i ? el('i', { class: 'datar', style: `top:${(b.y0 / s.h) * 100}%` }) : '',
+      b.garis.slice(1, -1).map((x) => el('i', {
+        style: `left:${(x / s.w) * 100}%;top:${(b.y0 / s.h) * 100}%;height:${((b.y1 - b.y0) / s.h) * 100}%`,
+      })),
+    ]));
+
+  // Jumlah baris dan jumlah pose tiap baris. saat(daftar) menerima daftar baru, 0 berarti ditebak.
+  const pengaturPotong = (baris, saat) => {
+    const jumlah = baris.map((b) => b.jumlah);
+    return [
+      el('label', {}, 'Jumlah baris di gambar ini', el('select', {
+        value: String(jumlah.length), onchange: (e) => saat(Array(Number(e.target.value)).fill(0)),
+      }, angkaSampai(BARIS_MAKS))),
+      el('div', { class: jumlah.length > 1 ? 'dua' : '' }, jumlah.map((n, i) => el('label', {},
+        jumlah.length > 1 ? `Pose di baris ${i + 1}` : 'Jumlah pose di gambar ini', el('select', {
+          value: String(n), onchange: (e) => saat(jumlah.map((v, j) => (j === i ? Number(e.target.value) : v))),
+        }, angkaSampai(POSE_MAKS))))),
+    ];
+  };
 
   const pengaturSkala = (label, o) => {
     const ubahSkala = (v) => { o.skala = batasi(v); berubah(); };
@@ -227,9 +269,7 @@ export function tampilSusun(wadah) {
       sumber.map((s, i) => el('div', { class: 'banding' },
         el('p', {}, el('strong', {}, `Gambar ${i + 1}`), s.ganti ? ' (pengganti satu frame)' : ''),
         gambarMini(s), peringatan(s),
-        s.ganti ? '' : el('label', {}, 'Jumlah pose di gambar ini', el('select', {
-          value: String(s.jumlah), onchange: (e) => potongUlang(s.id, Number(e.target.value)),
-        }, opsi(Array.from({ length: POSE_MAKS }, (_, k) => [String(k + 1), String(k + 1)])))),
+        s.ganti ? '' : pengaturPotong(barisSumber(s), (jumlah) => potongUlang(s.id, jumlah)),
         sumber.length > 1 ? pengaturSkala('Ukuran gambar ini', s) : '',
         el('div', { class: 'aksi' },
           s.skala !== 1 ? tombol('Ukuran otomatis', () => { s.skala = 1; berubah(); }) : '',
@@ -237,11 +277,14 @@ export function tampilSusun(wadah) {
             d.frame[s.arah] = d.frame[s.arah].filter((f) => f.s !== s.id);
             berubah();
           })))),
-      el('p', { class: 'ket' }, 'Mengubah jumlah pose memotong ulang gambar itu dari awal. Ukuran disamakan otomatis dari lebar kepala.'
+      el('p', { class: 'ket' }, 'Mengubah jumlah baris atau pose memotong ulang gambar itu dari awal. Ukuran disamakan otomatis dari lebar kepala.'
         + (sumber.length > 1 ? ' Bila satu gambar tampak lebih besar atau kecil, atur "Ukuran gambar ini".' : '')),
       el('label', {}, 'Cara mengecilkan', el('select', {
         value: d.tajam ? 'tajam' : 'halus', onchange: (e) => { d.tajam = e.target.value === 'tajam'; berubah(); },
-      }, opsi([['halus', 'Halus'], ['tajam', 'Tajam']])))));
+      }, opsi([['halus', 'Halus'], ['tajam', 'Tajam']]))),
+      el('label', { class: 'centang' }, el('input', {
+        type: 'checkbox', checked: !!d.bersihkan, onchange: (e) => { d.bersihkan = e.target.checked; berubah(); },
+      }), 'Bersihkan bintik lepas dan pinggiran putih')));
   }
 
   function potongUlang(id, jumlah) {
@@ -255,7 +298,9 @@ export function tampilSusun(wadah) {
       const sisa = frames.filter((f) => f.s !== id);
       sisa.splice(di, 0, ...p.pose.map((x) => frameBaru(id, x)));
       d.frame[s.arah] = sisa;
-      Object.assign(s, { jumlah, garis: p.garis, kepala: p.kepala });
+      delete s.jumlah;
+      delete s.garis;
+      Object.assign(s, { baris: p.baris, kepala: p.kepala });
       await berubah();
     });
   }
@@ -277,7 +322,38 @@ export function tampilSusun(wadah) {
       el('div', { class: 'kisi' }, frames.slice(0, d.n).map(kotak), kosong),
       frames.length > d.n ? [el('p', {}, 'Cadangan (tidak masuk lembar)'),
         el('div', { class: 'kisi' }, frames.slice(d.n).map((f, k) => kotak(f, k + d.n)))] : '',
-      i < 0 ? '' : pengatur(frames, i, semua[i])));
+      peringatanFrame(semua.slice(0, d.n)),
+      i < 0 ? '' : pengatur(frames, i, semua[i]),
+      pemindah()));
+  }
+
+  function peringatanFrame(tampil) {
+    const { mirip, tinggi } = periksaFrame(tampil);
+    return [
+      ...mirip.map(([a, b]) => el('p', { class: 'peringatan' }, `Frame ${a + 1} dan frame ${b + 1} hampir sama.`)),
+      tinggi ? el('p', { class: 'peringatan' }, `Tinggi frame berbeda ${tinggi.beda} px: `
+        + tinggi.daftar.map((t, k) => `frame ${k + 1} = ${t}`).join(', ') + '.') : '',
+    ];
+  }
+
+  // Semua frame arah ini dipindah sekaligus, hanya ke arah yang kosong.
+  function pemindah() {
+    const tujuan = BARIS.filter((a) => a !== d.arah && !dicerminkan(a) && !d.frame[a].length);
+    if (!tujuan.length) return '';
+    return el('label', {}, 'Pindahkan frame ke arah lain', el('select', {
+      value: '',
+      onchange: (e) => {
+        const ke = e.target.value;
+        const dari = d.arah;
+        d.frame[ke] = d.frame[dari];
+        d.frame[dari] = [];
+        for (const s of d.sumber) if (s.arah === dari) s.arah = ke;
+        d.arah = ke;
+        terpilih = null;
+        toast(`Frame dipindah ke arah ${ARAH[ke].toUpperCase()}.`);
+        berubah();
+      },
+    }, opsi([['', `Sekarang: ${ARAH[d.arah]}`], ...tujuan.map((a) => [a, `Pindah ke ${ARAH[a]}`])])));
   }
 
   function pengatur(frames, i, rgba) {
@@ -324,7 +400,7 @@ export function tampilSusun(wadah) {
       const i = d.frame[arah].findIndex((f) => f.id === idFrame);
       if (!pilih || d !== draf || i < 0) return;
       const baru = frameBaru(b.id, pilih.pose);
-      d.sumber.push(buatSumber(b, arah, pilih.p, pilih.jumlah, true));
+      d.sumber.push(buatSumber(b, arah, pilih.p, true));
       d.frame[arah][i] = baru;
       terpilih = baru.id;
       await berubah({ [b.id]: b.blob });
@@ -333,32 +409,21 @@ export function tampilSusun(wadah) {
 
   // Gambar pengganti boleh berisi beberapa pose: pilih satu.
   async function pilihPose(b) {
-    let jumlah = b.hasil.tebakan;
-    let p = potong(b.gambar, jumlah, b.hasil);
-    if (p.pose.length === 1) return { p, jumlah, pose: p.pose[0] };
+    let p = potong(b.gambar, null, b.hasil);
+    if (p.pose.length === 1) return { p, pose: p.pose[0] };
     let nomor = 0;
     const wadahPose = el('div');
     const tampilkan = () => {
       wadahPose.replaceChildren(
-        gambarMini({ mini: b.mini, garis: p.garis, w: b.gambar.w }),
+        gambarMini({ mini: b.mini, baris: p.baris, w: b.gambar.w, h: b.gambar.h }),
+        pengaturPotong(p.baris, (jumlah) => { p = potong(b.gambar, jumlah, b.hasil); nomor = 0; tampilkan(); }),
         p.pose.length ? el('label', {}, 'Pose yang dipakai', el('select', {
           value: String(nomor), onchange: (e) => { nomor = Number(e.target.value); },
-        }, opsi(p.pose.map((_, i) => [String(i), `Pose ${i + 1} dari kiri`])))) : el('p', { class: 'bahaya' }, 'Tidak ada tokoh yang terlihat.'));
+        }, opsi(p.pose.map((_, i) => [String(i), `Pose ${i + 1}`])))) : el('p', { class: 'bahaya' }, 'Tidak ada tokoh yang terlihat.'));
     };
     tampilkan();
-    const ya = await dialog('Pilih pose pengganti', [
-      el('label', {}, 'Jumlah pose di gambar', el('select', {
-        value: String(jumlah),
-        onchange: (e) => {
-          jumlah = Number(e.target.value);
-          p = potong(b.gambar, jumlah, b.hasil);
-          nomor = 0;
-          tampilkan();
-        },
-      }, opsi(Array.from({ length: POSE_MAKS }, (_, k) => [String(k + 1), String(k + 1)])))),
-      wadahPose,
-    ], [{ label: 'Batal' }, { label: 'Pakai', nilai: true, kelas: 'utama', cek: () => p.pose.length > 0 }]);
-    return ya ? { p, jumlah, pose: p.pose[nomor] } : null;
+    const ya = await dialog('Pilih pose pengganti', wadahPose, [{ label: 'Batal' }, { label: 'Pakai', nilai: true, kelas: 'utama', cek: () => p.pose.length > 0 }]);
+    return ya ? { p, pose: p.pose[nomor] } : null;
   }
 
   // ---------- 7. Simpan ----------

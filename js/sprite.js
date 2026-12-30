@@ -4,6 +4,7 @@ export const SEL = 128;
 export const BARIS = ['bawah', 'kiri', 'kanan', 'atas'];
 export const ANGKA = { tinggi: 96, kepalaX: 64, kakiY: 120 };
 export const POSE_MAKS = 6;
+export const BARIS_MAKS = 4;
 const AMBANG = 40; // alpha di bawah ini dianggap transparan
 const BINTIK = 0.02; // potongan lepas di bawah 2% potongan terbesar diabaikan
 
@@ -28,7 +29,7 @@ const tengahDaftar = (daftar) => {
 };
 
 // Potongan-potongan yang bersambung, tanpa bintik lepas. Tiap potongan menyimpan "lari" [y, awal, akhir].
-function potongan({ rgba, w, h }, x0 = 0, x1 = w) {
+function potongan({ rgba, w, h }, x0 = 0, x1 = w, y0 = 0, y1 = h, bintik = BINTIK) {
   const lari = [];
   const induk = [];
   const akar = (i) => {
@@ -36,7 +37,7 @@ function potongan({ rgba, w, h }, x0 = 0, x1 = w) {
     return i;
   };
   let atas = 0; // lari baris sebelumnya: [atas, awalBaris)
-  for (let y = 0; y < h; y++) {
+  for (let y = y0; y < y1; y++) {
     const awalBaris = lari.length;
     let j = atas;
     for (let x = x0; x < x1; x++) {
@@ -63,7 +64,7 @@ function potongan({ rgba, w, h }, x0 = 0, x1 = w) {
   });
   const semua = [...peta.values()];
   const terbesar = semua.reduce((m, p) => Math.max(m, p.luas), 0);
-  return semua.filter((p) => p.luas >= terbesar * BINTIK);
+  return semua.filter((p) => p.luas >= terbesar * bintik);
 }
 
 // ---------- Memotong ----------
@@ -77,22 +78,37 @@ export function analisis(gambar) {
   const latar = padat > w + h; // lebih dari separuh pinggir gambar berisi
   const tepi = !latar && isi.some((p) => p.x0 === 0 || p.y0 === 0 || p.x1 === w || p.y1 === h);
 
-  // Pose = kelompok potongan yang dipisah celah transparan mendatar.
-  let kelompok = [];
-  for (const p of isi.sort((a, b) => a.x0 - b.x0)) {
+  return { latar, tepi, ...bagiKolom(isi, w), ...bagiBaris(isi, h) };
+}
+
+// Kelompok potongan yang dipisah celah transparan pada satu sumbu. a, b = nama batas awal dan akhirnya.
+// Hasil selalu memakai x0/x1, juga untuk sumbu tegak.
+function kelompokkan(isi, a, b) {
+  const kelompok = [];
+  for (const p of [...isi].sort((p, q) => p[a] - q[a])) {
     const k = kelompok.at(-1);
-    if (k && p.x0 < k.x1) {
-      k.x1 = Math.max(k.x1, p.x1);
+    if (k && p[a] < k.x1) {
+      k.x1 = Math.max(k.x1, p[b]);
       k.luas += p.luas;
-    } else kelompok.push({ x0: p.x0, x1: p.x1, luas: p.luas });
+    } else kelompok.push({ x0: p[a], x1: p[b], luas: p.luas });
   }
-  // Bagian kecil yang terpisah (misalnya ujung syal) ikut pose terdekat.
-  const besar = kelompok.reduce((m, k) => Math.max(m, k.luas), 0);
-  for (let i; kelompok.length > 1 && (i = kelompok.findIndex((k) => k.luas < besar * 0.15)) >= 0;) {
+  return kelompok;
+}
+// Kelompok yang dianggap kecil digabung ke tetangga terdekatnya.
+function ikutkan(kelompok, kecil) {
+  for (let i; kelompok.length > 1 && (i = kelompok.findIndex(kecil)) >= 0;) {
     const kiri = i > 0 ? kelompok[i].x0 - kelompok[i - 1].x1 : Infinity;
     const kanan = i < kelompok.length - 1 ? kelompok[i + 1].x0 - kelompok[i].x1 : Infinity;
     kelompok = gabungDua(kelompok, kiri <= kanan ? i - 1 : i);
   }
+  return kelompok;
+}
+
+function bagiKolom(isi, w) {
+  // Bagian kecil yang terpisah (misalnya ujung syal) ikut pose terdekat.
+  const mentah = kelompokkan(isi, 'x0', 'x1');
+  const besar = mentah.reduce((m, k) => Math.max(m, k.luas), 0);
+  const kelompok = ikutkan(mentah, (k) => k.luas < besar * 0.15);
   const kolom = new Uint32Array(w);
   for (const p of isi) for (const [, a, b] of p.lari) for (let x = a; x < b; x++) kolom[x]++;
 
@@ -101,7 +117,18 @@ export function analisis(gambar) {
     const tinggi = Math.max(...isi.map((p) => p.y1)) - Math.min(...isi.map((p) => p.y0));
     tebakan = Math.min(3, Math.max(1, Math.round((kelompok[0].x1 - kelompok[0].x0) / tinggi / 0.55)));
   }
-  return { latar, tepi, kelompok, kolom, tebakan: Math.min(POSE_MAKS, tebakan) };
+  return { kelompok, kolom, tebakan: Math.min(POSE_MAKS, tebakan) };
+}
+
+// Baris pose. Pita yang pendek (topi, syal) atau yang celahnya sangat tipis ikut baris terdekat.
+function bagiBaris(isi, h) {
+  const mentah = kelompokkan(isi, 'y0', 'y1');
+  const tinggi = mentah.reduce((m, k) => Math.max(m, k.x1 - k.x0), 0);
+  let pita = ikutkan(mentah, (k) => k.x1 - k.x0 < tinggi * 0.5);
+  for (let i; (i = pita.findIndex((k, j) => j < pita.length - 1 && pita[j + 1].x0 - k.x1 < tinggi * 0.03)) >= 0;) pita = gabungDua(pita, i);
+  const padat = new Uint32Array(h);
+  for (const p of isi) for (const [y, a, b] of p.lari) padat[y] += b - a;
+  return { pita, padat, tebakanBaris: Math.min(BARIS_MAKS, Math.max(1, pita.length)) };
 }
 
 function gabungDua(kelompok, i) {
@@ -136,20 +163,34 @@ export function garisPotong({ kelompok, kolom }, n) {
   return [...garis, w];
 }
 
-// Memotong gambar menjadi n pose terukur. Potongan tanpa tokoh dilewati.
-export function potong(gambar, n, hasilAnalisis = analisis(gambar)) {
-  const garis = garisPotong(hasilAnalisis, n);
-  const pose = garis.slice(1).map((x1, i) => ({ x0: garis[i], x1, ukur: ukurPose(gambar, garis[i], x1) })).filter((p) => p.ukur);
+// Memotong gambar menjadi pose terukur, urut kiri ke kanan lalu atas ke bawah. Potongan tanpa tokoh dilewati.
+// jumlah: jumlah pose tiap baris, misalnya [3, 3]. 0 berarti ditebak. Satu angka berarti satu baris.
+export function potong(gambar, jumlah, hasilAnalisis = analisis(gambar)) {
+  const { w, h } = gambar;
+  const daftar = [jumlah ?? Array(hasilAnalisis.tebakanBaris).fill(0)].flat();
+  const batas = garisPotong({ kelompok: hasilAnalisis.pita, kolom: hasilAnalisis.padat }, daftar.length);
+  const pose = [];
+  const baris = daftar.map((minta, b) => {
+    const [y0, y1] = [batas[b], batas[b + 1]];
+    const kolom = daftar.length === 1 ? hasilAnalisis : bagiKolom(potongan(gambar, 0, w, y0, y1), w);
+    const n = minta || kolom.tebakan || 1;
+    const garis = garisPotong(kolom, n);
+    garis.slice(1).forEach((x1, i) => {
+      const ukur = ukurPose(gambar, garis[i], x1, y0, y1);
+      if (ukur) pose.push({ x0: garis[i], x1, y0, y1, ukur });
+    });
+    return { y0, y1, garis, jumlah: n };
+  });
   const besar = pose.reduce((m, p) => Math.max(m, p.ukur.luas), 0);
-  if (besar < gambar.w * gambar.h * 0.001) return { garis, pose: [], kepala: 0 };
+  if (besar < w * h * 0.001) return { baris, pose: [], kepala: 0 };
   const ada = pose.filter((p) => p.ukur.luas >= besar * 0.1);
-  return { garis, pose: ada, kepala: tengahDaftar(ada.map((p) => p.ukur.kepala)) };
+  return { baris, pose: ada, kepala: tengahDaftar(ada.map((p) => p.ukur.kepala)) };
 }
 
 // ---------- Mengukur ----------
 // Hasil: { luas, atas, bawah, kepala (lebar kepala), tengah (x tengah kepala) }.
-export function ukurPose(gambar, x0 = 0, x1 = gambar.w) {
-  const isi = potongan(gambar, x0, x1);
+export function ukurPose(gambar, x0 = 0, x1 = gambar.w, y0 = 0, y1 = gambar.h) {
+  const isi = potongan(gambar, x0, x1, y0, y1);
   if (!isi.length) return null;
   const atas = Math.min(...isi.map((p) => p.y0));
   const bawah = Math.max(...isi.map((p) => p.y1));
@@ -212,13 +253,14 @@ export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam =
   const hasil = new Uint8ClampedArray(SEL * SEL * 4);
   const s = skalaSumber * f.skala;
   const arah = f.balik ? -1 : 1;
+  const [y0, y1] = [f.y0 ?? 0, f.y1 ?? h]; // draf lama belum punya batas baris
   const keX = (x) => f.ukur.tengah + (arah * (x - angka.kepalaX - f.dx)) / s;
   const keY = (y) => f.ukur.bawah + (y - angka.kakiY - 1 - f.dy) / s;
 
   if (tajam) {
     for (let y = 0; y < SEL; y++) {
       const sy = Math.floor(keY(y + 0.5));
-      if (sy < 0 || sy >= h) continue;
+      if (sy < y0 || sy >= y1) continue;
       for (let x = 0; x < SEL; x++) {
         const sx = Math.floor(keX(x + 0.5));
         if (sx < f.x0 || sx >= f.x1) continue;
@@ -240,7 +282,7 @@ export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam =
   };
   const kolom = Array.from({ length: SEL }, (_, x) => bobot(keX(x), keX(x + 1), f.x0, f.x1));
   for (let y = 0; y < SEL; y++) {
-    const baris = bobot(keY(y), keY(y + 1), 0, h);
+    const baris = bobot(keY(y), keY(y + 1), y0, y1);
     if (!baris.length) continue;
     for (let x = 0; x < SEL; x++) {
       let r = 0, g = 0, b = 0, a = 0;
@@ -259,6 +301,96 @@ export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam =
     }
   }
   return hasil;
+}
+
+// ---------- Memeriksa ----------
+// sel: hasil gambarSel satu arah. mirip: pasangan frame yang bedanya di bawah 5% piksel tokoh.
+// tinggi: { beda, daftar } bila selisihnya lebih dari 8 px.
+export function periksaFrame(sel) {
+  const beda = (a, b) => {
+    let isi = 0;
+    let lain = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      const [p, q] = [a[i + 3] >= AMBANG, b[i + 3] >= AMBANG];
+      if (!p && !q) continue;
+      isi++;
+      if (p !== q || Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) lain++;
+    }
+    return isi ? lain / isi : 0;
+  };
+  const tinggiSel = (a) => {
+    let atas = -1;
+    let bawah = -1;
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i + 3] < AMBANG) continue;
+      bawah = Math.floor(i / 4 / SEL);
+      if (atas < 0) atas = bawah;
+    }
+    return atas < 0 ? 0 : bawah - atas + 1;
+  };
+  const mirip = [];
+  sel.forEach((a, i) => sel.slice(i + 1).forEach((b, k) => { if (beda(a, b) < 0.05) mirip.push([i, i + 1 + k]); }));
+  const daftar = sel.map(tinggiSel);
+  const selisih = daftar.length ? Math.max(...daftar) - Math.min(...daftar) : 0;
+  return { mirip, tinggi: selisih > 8 ? { beda: selisih, daftar } : null };
+}
+
+// ---------- Membersihkan ----------
+// Salinan gambar tanpa bintik lepas dan tanpa pinggiran putih tipis. Ukuran tidak berubah.
+export function bersihkan(gambar) {
+  const { w, h } = gambar;
+  const rgba = new Uint8ClampedArray(gambar.rgba);
+  // Bintik: potongan jauh lebih kecil daripada ujung syal, atau kabut samar yang jauh dari tokoh.
+  const simpan = new Uint8Array(w * h); // 1 = di dekat tokoh, 2 = tokoh
+  const isi = potongan(gambar, 0, w, 0, h, 0.003);
+  for (const p of isi) for (const [y, a, b] of p.lari) {
+    for (let v = Math.max(0, y - 2); v <= Math.min(h - 1, y + 2); v++) {
+      for (let x = Math.max(0, a - 2); x < Math.min(w, b + 2); x++) simpan[v * w + x] ||= 1;
+    }
+  }
+  for (const p of isi) for (const [y, a, b] of p.lari) simpan.fill(2, y * w + a, y * w + b);
+  for (let i = 0; i < w * h; i++) {
+    if (simpan[i] === 0 || (simpan[i] === 1 && rgba[i * 4 + 3] >= AMBANG)) rgba[i * 4 + 3] = 0;
+  }
+
+  // Pinggiran: pita putih setebal paling banyak R piksel, dengan warna lain di baliknya.
+  // Putih yang lebih tebal (rambut atau baju putih) tidak disentuh.
+  const R = Math.max(w, h) > 1400 ? 3 : 2;
+  const penuh = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) if (rgba[i * 4 + 3] >= AMBANG) penuh[i] = 1;
+  const padat = (i) => penuh[i] === 1;
+  const putih = (i) => {
+    const [r, g, b] = [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]];
+    return Math.min(r, g, b) >= 190 && Math.max(r, g, b) - Math.min(r, g, b) <= 40;
+  };
+  const dalam = new Uint8Array(w * h); // jarak dari tepi transparan, 0 = lebih dari R
+  const pita = [];
+  const sekitar = (i, r, f) => {
+    const [x, y] = [i % w, Math.floor(i / w)];
+    for (let v = Math.max(0, y - r); v <= Math.min(h - 1, y + r); v++) {
+      for (let u = Math.max(0, x - r); u <= Math.min(w - 1, x + r); u++) if (f(v * w + u)) return true;
+    }
+    return false;
+  };
+  for (let i = 0; i < w * h; i++) {
+    if (!penuh[i]) continue;
+    const [kiri, kanan] = [i % w > 0, i % w < w - 1]; // tepi gambar tidak dihitung transparan
+    if ((kiri && !penuh[i - 1]) || (kanan && !penuh[i + 1]) || (i >= w && !penuh[i - w]) || (i < w * (h - 1) && !penuh[i + w])) {
+      dalam[i] = 1;
+      pita.push(i);
+    }
+  }
+  for (let k = 0; k < pita.length; k++) {
+    const i = pita[k];
+    if (dalam[i] < R) sekitar(i, 1, (j) => { if (padat(j) && !dalam[j]) { dalam[j] = dalam[i] + 1; pita.push(j); } });
+  }
+  const buang = pita.filter((i) => putih(i)
+    && !sekitar(i, 2 * R, (j) => padat(j) && !dalam[j] && putih(j))
+    && sekitar(i, R + 1, (j) => padat(j) && !putih(j)));
+  const samar = [];
+  for (const i of buang) sekitar(i, 2, (j) => { if (!padat(j) && rgba[j * 4 + 3] && putih(j)) samar.push(j); });
+  for (const i of [...buang, ...samar]) rgba[i * 4 + 3] = 0;
+  return { rgba, w, h };
 }
 
 // ---------- Lembar ----------
