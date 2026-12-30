@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { dataKosong, tokohBaru, objekBaru, bacaBackup, teksBackup, hitungKosong } from '../js/model.js';
 import { BAWAAN, daftarPreset, cariPreset, simpanPreset, gandakanPreset, aturAktif, kembalikanPreset } from '../js/preset.js';
 import { susunPrompt, susunPerbaikan, tandaiSiap, walkBawaan, daftarArah, selMonster } from '../js/prompt.js';
-import { bacaCatatan } from '../js/catatan.js';
+import { bacaCatatan, bacaEkspresi, susunEkspresi } from '../js/catatan.js';
 
 function contoh() {
   const d = dataKosong();
@@ -231,4 +231,68 @@ test('tempel catatan: judul tanpa ### dan label ganda', () => {
   assert.equal(g[0].ganda, true);
   assert.equal(bacaCatatan('| Aspek | Isi |\n| Kulit | A |\n| Kulit | tidak terlihat |')[0].ganda, true);
   assert.equal(bacaCatatan('### Arka\nKulit: A')[0].ganda, undefined);
+});
+
+const SERAGAM = 'jangan memakai raut marah atau emosi yang seragam';
+
+test('potret: teks khas menggantikan gambaran umum', () => {
+  const d = contoh();
+  d.characters[0].expressionNotes = { marah: 'KHAS-MARAH', normal: 'KHAS-NORMAL' };
+  for (const preset of ['potret', gandakanPreset(d, 'potret')]) {
+    const m = satu(d, preset, { ekspresi: 'marah' });
+    assert.match(m, /Wajah \(aturan utama.*mengalahkan gambaran umum ekspresi marah\): KHAS-MARAH/);
+    assert.ok(!/alis menukik/.test(m) && !m.includes(SERAGAM));
+    assert.match(m, /HANYA wajah/);
+    const n = satu(d, preset, { ekspresi: 'normal' });
+    assert.ok(n.includes('KHAS-NORMAL') && !/alis rileks|datar dan netral/.test(n));
+  }
+  const s = satu(d, 'potret', { ekspresi: 'sedih' });
+  assert.ok(s.includes('alis bagian dalam naik') && s.includes(SERAGAM) && !s.includes('KHAS'));
+  d.characters[0].expressionNotes.marah = '  ';
+  assert.ok(satu(d, 'potret', { ekspresi: 'marah' }).includes('alis menukik'));
+  assert.ok(!satu(d, 'badan').includes('KHAS'));
+});
+
+test('ekspresi khas: data lama sah, ikut backup, tidak dihitung kosong', () => {
+  const d = contoh();
+  const c = d.characters[0];
+  assert.ok(!('expressionNotes' in c));
+  assert.doesNotThrow(() => bacaBackup(teksBackup(d)));
+  assert.ok(satu(d, 'potret', { ekspresi: 'marah' }).includes(SERAGAM));
+  const n = hitungKosong(c);
+  c.expressionNotes = { marah: 'X' };
+  assert.equal(hitungKosong(c), n);
+  assert.deepEqual(bacaBackup(teksBackup(d)).characters[0].expressionNotes, { marah: 'X' });
+  c.expressionNotes = { marah: 5 };
+  assert.throws(() => bacaBackup(teksBackup(d)), /teks/);
+  c.expressionNotes = [];
+  assert.throws(() => bacaBackup(teksBackup(d)), /ekspresi khas rusak/);
+});
+
+test('tempel ekspresi khas', () => {
+  const { bagian, asing } = bacaEkspresi(`Berikut:
+marah: sebelum judul
+
+### Rekaan
+- **Marah**: diam, rahang mengeras
+  suara rendah
+sedih: -
+bangga: dagu naik
+
+Semoga membantu.
+### 2. **tak_ada**
+senyum: tipis`);
+  assert.deepEqual(bagian, [
+    { judul: 'Rekaan', kolom: { marah: 'diam, rahang mengeras suara rendah' } },
+    { judul: 'tak_ada', kolom: { senyum: 'tipis' } },
+  ]);
+  assert.deepEqual(asing, ['Rekaan: bangga']);
+  const daftar = [{ id: 'rekaan', displayName: 'Rekaan', name: 'Rekaan Panjang' }];
+  const h = susunEkspresi(bagian, daftar);
+  assert.deepEqual(h.cocok, [{ id: 'rekaan', kolom: { marah: 'diam, rahang mengeras suara rendah' }, ganda: false }]);
+  assert.deepEqual(h.lewat, ['tak_ada']);
+  const g = susunEkspresi(bacaEkspresi('### rekaan\nmarah: a\n### Rekaan Panjang\nmarah: b').bagian, daftar);
+  assert.equal(g.cocok.length, 1);
+  assert.equal(g.cocok[0].ganda, true);
+  assert.deepEqual(bacaEkspresi('marah: a').bagian, []);
 });

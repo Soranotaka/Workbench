@@ -204,9 +204,15 @@ export function susunPrompt(data, opsi) {
   } else if (jenis === 'potret') {
     const e = Object.hasOwn(EKSPRESI, opsi.ekspresi) ? opsi.ekspresi : 'normal';
     kepala = `Buat 1 potret satu tokoh dengan ekspresi ${e}.`;
-    isiLangkah(`Wajah: ${EKSPRESI[e]}.`);
-    if (e === 'normal') isiLangkah('Ekspresi datar dan netral.');
+    // Teks khas menggantikan gambaran umum sepenuhnya, supaya tidak ada dua aturan yang bertentangan.
+    const khas = teks(kartu.expressionNotes?.[e]);
+    if (khas) isiLangkah(`Wajah (aturan utama, ekspresi khas tokoh ini; mengalahkan gambaran umum ekspresi ${e}): ${khas}`);
     else {
+      isiLangkah(`Wajah: ${EKSPRESI[e]}.`);
+      if (e === 'normal') isiLangkah('Ekspresi datar dan netral.');
+      isiLangkah('Sesuaikan cara mengekspresikannya dengan kepribadian tokoh ini, jangan memakai raut marah atau emosi yang seragam.');
+    }
+    if (e !== 'normal') {
       lampiran.push('Potret normal tokoh ini (hasil sebelumnya)');
       isiLangkah('Pakai potret normal yang dilampirkan. HANYA wajah yang berubah: rambut, pakaian, sudut kepala, besar, dan letak tidak boleh bergeser.');
       if (teks(kartu.personality)) isiLangkah(`Warnai ekspresi sesuai kepribadiannya: ${teks(kartu.personality)}`);

@@ -164,6 +164,10 @@ export function validasi(data) {
     const di = `Tokoh "${c.id}"`;
     periksaKolom(c, IDENTITAS, di);
     periksaKolom(c, [['notes', 'Catatan', 'teks']], di);
+    if (c.expressionNotes != null) {
+      if (!objekBiasa(c.expressionNotes)) throw new Error(`${di}: ekspresi khas rusak.`);
+      periksaKolom(c.expressionNotes, Object.keys(c.expressionNotes).map((k) => [k, `Ekspresi khas ${k}`, 'teks']), di);
+    }
     if (c.traits != null) {
       if (!objekBiasa(c.traits)) throw new Error(`${di}: ciri tetap rusak.`);
       periksaKolom(c.traits, CIRI, di);

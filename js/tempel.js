@@ -1,5 +1,6 @@
 // Layar "Tempel catatan": tempel -> banding lama/baru -> pakai yang dicentang.
-import { bacaCatatan, cocokkanTokoh, KOLOM_CIRI, KOLOM_PENAMPILAN } from './catatan.js';
+import { bacaCatatan, cocokkanTokoh, bacaEkspresi, susunEkspresi, KOLOM_CIRI, KOLOM_PENAMPILAN } from './catatan.js';
+import { EKSPRESI } from './prompt.js';
 import { CIRI, PENAMPILAN, kosong, penampilanBaru, kunciPenampilanBaru } from './model.js';
 import { store, ubah } from './store.js';
 import { el, tombol, layar, toast } from './ui.js';
@@ -121,6 +122,77 @@ export function bukaTempelCatatan(idKartu, sesudah) {
       ...pilihan.map(kartuBagian),
       tombol('Pakai yang dicentang', pakai, 'utama lebar'),
     );
+    halaman.isi.scrollTop = 0;
+  }
+}
+
+// Layar "Tempel ekspresi khas": hanya mengisi expressionNotes.
+export function bukaTempelEkspresi(sesudah) {
+  const halaman = layar('Tempel ekspresi khas');
+  const kotak = el('textarea', { class: 'kotak-tempel', placeholder: '### id atau nama tokoh\nmarah: …\nsedih: …', spellcheck: 'false' });
+  const salah = el('p', { class: 'bahaya', role: 'alert' });
+  halaman.isi.append(kotak, salah, tombol('Baca', () => {
+    const { bagian, asing } = bacaEkspresi(kotak.value);
+    if (!bagian.length) {
+      salah.textContent = 'Tidak ada yang bisa dibaca. Awali tiap tokoh dengan "### nama", lalu baris seperti "marah: …".';
+      return;
+    }
+    banding(susunEkspresi(bagian, store.data.characters), asing);
+  }, 'utama lebar'));
+
+  function banding({ cocok, lewat }, asing) {
+    const cari = (id) => store.data.characters.find((c) => c.id === id);
+    const lamaDari = (p, k) => cari(p.id)?.expressionNotes?.[k] ?? '';
+    for (const p of cocok) {
+      p.centang = new Set(p.ganda ? [] : Object.keys(p.kolom).filter((k) => kosong(lamaDari(p, k))));
+    }
+
+    const baris = (p, k) => el('div', { class: 'banding' },
+      el('label', { class: 'centang' },
+        el('input', {
+          type: 'checkbox', checked: p.centang.has(k),
+          onchange: (e) => (e.target.checked ? p.centang.add(k) : p.centang.delete(k)),
+        }),
+        el('strong', {}, k[0].toUpperCase() + k.slice(1))),
+      el('div', { class: 'dua' },
+        el('div', {}, el('span', { class: 'ket' }, 'Lama'),
+          kosong(lamaDari(p, k)) ? el('p', { class: 'redup' }, 'Belum diisi') : el('p', {}, lamaDari(p, k))),
+        el('div', {}, el('span', { class: 'ket' }, 'Baru'), el('p', {}, p.kolom[k]))));
+
+    const kartuTokoh = (p) => {
+      const c = cari(p.id);
+      return el('div', { class: 'panel bagian' },
+        el('h2', {}, `${c.displayName || c.name || c.id} (${c.id})`),
+        p.ganda ? el('p', { class: 'peringatan', role: 'alert' },
+          'Ada ekspresi yang muncul dua kali. Periksa dulu; tidak ada yang dicentang.') : '',
+        Object.keys(EKSPRESI).filter((k) => k in p.kolom).map((k) => baris(p, k)));
+    };
+
+    function pakai() {
+      let jumlah = 0;
+      let orang = 0;
+      for (const p of cocok) {
+        const c = cari(p.id);
+        if (!c || !p.centang.size) continue;
+        ingat(c.id, potret(c.id));
+        for (const k of p.centang) (c.expressionNotes ??= {})[k] = p.kolom[k];
+        jumlah += p.centang.size;
+        orang++;
+      }
+      if (!jumlah) return toast('Belum ada yang dicentang.');
+      ubah();
+      halaman.tutup();
+      sesudah?.();
+      toast(`${jumlah} ekspresi diisi pada ${orang} tokoh.`);
+    }
+
+    halaman.isi.replaceChildren(...[
+      lewat.length ? el('p', { class: 'peringatan', role: 'alert' }, `Dilewati karena tidak cocok dengan tokoh mana pun: ${lewat.join(', ')}.`) : '',
+      asing.length ? el('p', { class: 'peringatan' }, `Baris ini bukan nama ekspresi, jadi tidak dipakai: ${asing.join('; ')}.`) : '',
+      el('p', { class: 'ket' }, cocok.length ? 'Centang yang mau dipakai. Belum ada yang berubah.' : 'Tidak ada tokoh yang cocok.'),
+      ...cocok.map(kartuTokoh),
+      cocok.length ? tombol('Pakai yang dicentang', pakai, 'utama lebar') : '',
+    ].filter(Boolean));
     halaman.isi.scrollTop = 0;
   }
 }

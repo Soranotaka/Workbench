@@ -1,3 +1,5 @@
+import { EKSPRESI } from './prompt.js';
+
 // Pembaca catatan Gemini. Dua bentuk: baris "Label: isi" dan tabel | Aspek | Deskripsi |.
 export const KOLOM_CIRI = ['body', 'hair', 'eyes', 'skin', 'marks'];
 export const KOLOM_PENAMPILAN = ['clothing', 'accessories', 'palette', 'weapon'];
@@ -106,4 +108,60 @@ export function cocokkanTokoh(judulBagian, daftar) {
   if (lewatId.length === 1) return lewatId[0];
   const lewatNama = daftar.filter((c) => (c.displayName || '').trim().toLowerCase() === j);
   return lewatNama.length === 1 ? lewatNama[0] : null;
+}
+
+// Tempelan ekspresi khas: judul "### id_atau_nama", lalu baris "marah: teks".
+// Hasil: { bagian: [{ judul, kolom: { marah: '...' }, ganda? }], asing: [baris yang namanya bukan ekspresi] }
+export function bacaEkspresi(isiTempel) {
+  const bagian = [];
+  const asing = [];
+  let kini = null;
+  let buka = ''; // ekspresi yang masih bisa bersambung ke baris berikutnya
+  for (const asli of String(isiTempel).split(/\r?\n/)) {
+    const baris = asli.trim();
+    const kepala = baris.match(/^#{1,6}\s*(.+?)\s*#*$/);
+    if (kepala) {
+      kini = { judul: judul(kepala[1]), kolom: {} };
+      bagian.push(kini);
+      buka = '';
+      continue;
+    }
+    if (!kini || !baris || /^([-*_]\s*){3,}$/.test(baris)) { buka = ''; continue; }
+    const isi = bersih(baris.replace(/^([-*•]|\d+[.)])\s+/, ''));
+    const pasangan = isi.match(/^([A-Za-z]+)\s*:\s*(.*)$/);
+    if (pasangan) {
+      const k = pasangan[1].toLowerCase();
+      if (!Object.hasOwn(EKSPRESI, k)) {
+        asing.push(`${kini.judul}: ${pasangan[1]}`);
+        buka = '';
+        continue;
+      }
+      if (Object.hasOwn(kini.kolom, k)) kini.ganda = true;
+      const nilai = tanpaIsi(pasangan[2]) ? '' : pasangan[2];
+      kini.kolom[k] = [kini.kolom[k], nilai].filter(Boolean).join('; ');
+      buka = k;
+    } else if (buka) kini.kolom[buka] = [kini.kolom[buka], isi].filter(Boolean).join(' ');
+  }
+  for (const b of bagian) for (const k of Object.keys(b.kolom)) if (!b.kolom[k]) delete b.kolom[k];
+  return { bagian: bagian.filter((b) => Object.keys(b.kolom).length), asing };
+}
+
+// Cocokkan tiap bagian dengan tokoh (ID, nama tampilan, lalu nama lengkap) dan satukan yang sama.
+export function susunEkspresi(bagian, daftar) {
+  const cocok = new Map();
+  const lewat = [];
+  for (const b of bagian) {
+    const j = b.judul.trim().toLowerCase();
+    const lengkap = daftar.filter((c) => (c.name || '').trim().toLowerCase() === j);
+    const c = cocokkanTokoh(b.judul, daftar) ?? (j && lengkap.length === 1 ? lengkap[0] : null);
+    if (!c) { lewat.push(b.judul || '(tanpa judul)'); continue; }
+    const p = cocok.get(c.id) ?? { id: c.id, kolom: {}, ganda: false };
+    p.ganda ||= !!b.ganda;
+    for (const [k, v] of Object.entries(b.kolom)) {
+      if (p.kolom[k]) p.ganda = true;
+      p.kolom[k] = [p.kolom[k], v].filter(Boolean).join('; ');
+    }
+    cocok.set(c.id, p);
+  }
+  return { cocok: [...cocok.values()], lewat };
 }

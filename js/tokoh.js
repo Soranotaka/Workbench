@@ -5,7 +5,8 @@ import {
 } from './model.js';
 import { store, ubah, simpan, catatPerubahan, padaStatus } from './store.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
-import { bukaTempelCatatan } from './tempel.js';
+import { bukaTempelCatatan, bukaTempelEkspresi } from './tempel.js';
+import { EKSPRESI } from './prompt.js';
 
 const saring = { jenis: 'tokoh', cari: '', kelompok: '', zona: '', guild: '', belum: false };
 const riwayat = new Map(); // id kartu -> daftar fungsi pembatal
@@ -100,6 +101,7 @@ export function tampilTokoh(wadah) {
   }
 
   const tabJenis = el('div', { class: 'belah' });
+  const tempelEkspresi = tombol('📋 Tempel ekspresi khas', () => bukaTempelEkspresi(() => segarkanDaftar()), 'lebar');
   function isiTabJenis() {
     tabJenis.replaceChildren(...[['tokoh', 'Tokoh'], ['objek', 'Objek']].map(([v, t]) => tombol(t, () => {
       if (saring.jenis === v) return;
@@ -108,7 +110,12 @@ export function tampilTokoh(wadah) {
     }, saring.jenis === v ? 'utama' : '')));
   }
 
-  segarkanDaftar = () => { isiTabJenis(); isiSaringan(); isiDaftar(); };
+  segarkanDaftar = () => {
+    tempelEkspresi.hidden = saring.jenis === 'objek';
+    isiTabJenis();
+    isiSaringan();
+    isiDaftar();
+  };
 
   wadah.append(
     el('h1', {}, 'Tokoh'),
@@ -119,6 +126,7 @@ export function tampilTokoh(wadah) {
     }),
     saringan,
     tombol('+ Kartu baru', () => kartuBaru(saring.jenis === 'objek'), 'utama lebar'),
+    tempelEkspresi,
     hasil,
   );
   segarkanDaftar();
@@ -354,6 +362,8 @@ export function bukaKartu(idAwal, objek = false, sesudah) {
             ubah();
             gambar();
           }, 'lebar')),
+        lipat('ekspresi', 'Ekspresi khas', Object.keys(EKSPRESI).map((k) =>
+          sederhana([k, k[0].toUpperCase() + k.slice(1), 'panjang'], 'expressionNotes'))),
         lipat('catatan', 'Catatan', sederhana(['notes', 'Catatan', 'panjang'])),
       ]),
       el('div', { class: 'aksi' }, tombol('Ganti ID', menuGantiId), tombol('Hapus kartu', hapusKartu, 'merah')),
