@@ -1,32 +1,24 @@
 // Tab Susun, mode Lembar jalan: gambar berisi beberapa pose -> potong, samakan, atur, pratinjau -> lembar jalan PNG.
-import { SEL, BARIS, POSE_MAKS, BARIS_MAKS, angkaPreset, potong, periksaFrame, skalaSet, cerminkan, gambarSel, buatLembar, namaLembar } from './sprite.js';
-import { drafBaru, muatDraf, simpanDraf, ambilPiksel, bacaSumber } from './draf.js';
+import { SEL, BARIS, angkaPreset, potong, periksaFrame, skalaSet, cerminkan, gambarSel, buatLembar, namaLembar } from './sprite.js';
+import { drafBaru, muatDraf, simpanDraf, ambilPiksel } from './draf.js';
+import {
+  nama, opsi, barisSumber, kanvasSel, bacaAman, peringatanSumber, gambarMini, pengaturPotong, pengaturSkala,
+} from './alat-susun.js';
 import { buatPratinjau } from './pratinjau.js';
 import { ARAH, walkBawaan } from './prompt.js';
 import { cariPreset } from './preset.js';
 import { pilihGambar, unduh } from './berkas.js';
 import { store } from './store.js';
 import { tampilPotret } from './tab-potret.js';
+import { tampilTempur } from './tab-tempur.js';
+import { daftarMonster } from './tempur.js';
 import { tawarkanCatat } from './tab-aset.js';
 import { asetLembar } from './aset.js';
 import { el, tombol, dialog, toast } from './ui.js';
 
-const nama = (k) => k.displayName || k.name || k.id;
 const frameBawaan = (id) => (walkBawaan(id) === 'jalan6' ? 6 : 4);
-const opsi = (daftar) => daftar.map(([v, t]) => el('option', { value: v }, t));
 const frameBaru = (s, p) => ({ id: crypto.randomUUID(), s, ...p, balik: false, dx: 0, dy: 0, skala: 1 });
-const batasi = (v) => Math.min(2, Math.max(0.5, Math.round(v * 100) / 100));
-const persen = (v) => `${Math.round(v * 100)}%`;
-const angkaSampai = (n) => opsi(Array.from({ length: n }, (_, k) => [String(k + 1), String(k + 1)]));
-// Draf lama hanya mengenal satu baris.
-const barisSumber = (s) => s.baris ?? [{ y0: 0, y1: s.h, garis: s.garis, jumlah: s.jumlah }];
 const adaIsi = (d) => d.sumber.length > 0;
-
-function kanvasSel(rgba) {
-  const k = el('canvas', { width: SEL, height: SEL });
-  k.getContext('2d').putImageData(new ImageData(rgba, SEL, SEL), 0, 0);
-  return k;
-}
 
 let d = null; // draf aktif
 let terpilih = null; // id frame yang sedang diatur
@@ -34,22 +26,24 @@ let sibuk = '';
 let antre = Promise.resolve();
 const sel = new Map(); // hasil gambar tiap frame
 
-let mode = 'jalan'; // jalan | potret
+let mode = 'jalan'; // jalan | potret | tempur
 
 export function tampilSusun(wadah) {
   const isi = el('div');
-  const pilihan = el('div', { class: 'belah' });
+  const pilihan = el('div', { class: 'belah tiga' });
   const gambar = () => {
-    pilihan.replaceChildren(...[['jalan', 'Lembar jalan'], ['potret', 'Potret']].map(([v, t]) => el('button', {
+    pilihan.replaceChildren(...[['jalan', 'Lembar jalan'], ['potret', 'Potret'], ['tempur', 'Lembar tempur']].map(([v, t]) => el('button', {
       type: 'button', class: v === mode ? 'utama' : '', 'aria-pressed': String(v === mode),
       onclick: () => { if (v !== mode) { mode = v; gambar(); } },
     }, t)));
     const baru = el('div'); // wadah baru, supaya sisa pekerjaan mode sebelumnya tidak ikut tampil
     isi.replaceChildren(baru);
-    (mode === 'potret' ? tampilPotret : tampilJalan)(baru);
+    if (mode === 'tempur') tampilTempur(baru);
+    else if (!store.data.characters.length) baru.append(el('p', { class: 'panel bagian' }, 'Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
+    else (mode === 'potret' ? tampilPotret : tampilJalan)(baru);
   };
   wadah.append(el('h1', {}, 'Susun'));
-  if (!store.data.characters.length) {
+  if (!store.data.characters.length && !daftarMonster(store.data).length) {
     wadah.append(el('p', { class: 'panel bagian' }, 'Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
     return;
   }
@@ -143,7 +137,7 @@ function tampilJalan(wadah) {
     gambarPotongan();
     gambarAturan(semua);
     gambarSimpanan();
-    pra.isi(tampil.map(kanvasSel), arah, angka().kakiY);
+    pra.isi(tampil.map((s) => kanvasSel(s)), arah, angka().kakiY);
     pra.simpul.hidden = !tampil.length;
     return undefined;
   }
@@ -202,16 +196,6 @@ function tampilJalan(wadah) {
     latar: b.hasil.latar, tepi: b.hasil.tepi, ganti, mini: b.mini,
   });
 
-  async function bacaAman(berkas) {
-    try {
-      return await bacaSumber(berkas);
-    } catch (e) {
-      console.warn(e);
-      toast(`"${berkas.name}" tidak bisa dibuka.`, { lama: 8000 });
-      return null;
-    }
-  }
-
   function tambah(draf, arah, daftar) {
     daftar.forEach((berkas, i) => kerjakan(`Memproses gambar ${i + 1} dari ${daftar.length}…`, async () => {
       if (d !== draf) return;
@@ -229,40 +213,6 @@ function tampilJalan(wadah) {
   }
 
   // ---------- 3 & 4. Potong dan samakan ----------
-  const peringatan = (s) => [
-    s.latar ? el('p', { class: 'peringatan' }, 'Latar gambar tidak transparan. Hasil potongan dan ukuran bisa salah.') : '',
-    s.tepi ? el('p', { class: 'peringatan' }, 'Tokoh terpotong di tepi gambar.') : '',
-  ];
-  const gambarMini = (s) => el('div', { class: 'mini papan' }, el('img', { src: s.mini, alt: 'Gambar sumber' }),
-    barisSumber(s).map((b, i) => [
-      i ? el('i', { class: 'datar', style: `top:${(b.y0 / s.h) * 100}%` }) : '',
-      b.garis.slice(1, -1).map((x) => el('i', {
-        style: `left:${(x / s.w) * 100}%;top:${(b.y0 / s.h) * 100}%;height:${((b.y1 - b.y0) / s.h) * 100}%`,
-      })),
-    ]));
-
-  // Jumlah baris dan jumlah pose tiap baris. saat(daftar) menerima daftar baru, 0 berarti ditebak.
-  const pengaturPotong = (baris, saat) => {
-    const jumlah = baris.map((b) => b.jumlah);
-    return [
-      el('label', {}, 'Jumlah baris di gambar ini', el('select', {
-        value: String(jumlah.length), onchange: (e) => saat(Array(Number(e.target.value)).fill(0)),
-      }, angkaSampai(BARIS_MAKS))),
-      el('div', { class: jumlah.length > 1 ? 'dua' : '' }, jumlah.map((n, i) => el('label', {},
-        jumlah.length > 1 ? `Pose di baris ${i + 1}` : 'Jumlah pose di gambar ini', el('select', {
-          value: String(n), onchange: (e) => saat(jumlah.map((v, j) => (j === i ? Number(e.target.value) : v))),
-        }, angkaSampai(POSE_MAKS))))),
-    ];
-  };
-
-  const pengaturSkala = (label, o) => {
-    const ubahSkala = (v) => { o.skala = batasi(v); berubah(); };
-    return el('div', { class: 'skala' },
-      el('span', {}, `${label}: ${persen(o.skala)}`),
-      tombol('−', () => ubahSkala(o.skala - 0.01)),
-      tombol('+', () => ubahSkala(o.skala + 0.01)));
-  };
-
   function gambarPotongan() {
     const sumber = d.sumber.filter((s) => s.arah === d.arah);
     if (dicerminkan(d.arah) || !sumber.length) return potongan.replaceChildren();
@@ -270,9 +220,9 @@ function tampilJalan(wadah) {
       el('h2', {}, 'Potong dan samakan'),
       sumber.map((s, i) => el('div', { class: 'banding' },
         el('p', {}, el('strong', {}, `Gambar ${i + 1}`), s.ganti ? ' (pengganti satu frame)' : ''),
-        gambarMini(s), peringatan(s),
+        gambarMini(s), peringatanSumber(s),
         s.ganti ? '' : pengaturPotong(barisSumber(s), (jumlah) => potongUlang(s.id, jumlah)),
-        sumber.length > 1 ? pengaturSkala('Ukuran gambar ini', s) : '',
+        sumber.length > 1 ? pengaturSkala('Ukuran gambar ini', s, berubah) : '',
         el('div', { class: 'aksi' },
           s.skala !== 1 ? tombol('Ukuran otomatis', () => { s.skala = 1; berubah(); }) : '',
           tombol('Buang gambar ini', () => {
@@ -382,7 +332,7 @@ function tampilJalan(wadah) {
       el('p', {}, `Geser 1 px (sekarang ${f.dx}, ${f.dy})`),
       el('div', { class: 'geser' }, arahGeser('Geser kiri', '←', -1, 0), arahGeser('Geser kanan', '→', 1, 0),
         arahGeser('Geser atas', '↑', 0, -1), arahGeser('Geser bawah', '↓', 0, 1)),
-      pengaturSkala('Ukuran frame ini', f),
+      pengaturSkala('Ukuran frame ini', f, berubah),
       el('div', { class: 'aksi' },
         tombol('Balik kiri-kanan', () => { f.balik = !f.balik; f.dx = -f.dx; berubah(); }),
         tombol('Kembalikan ke otomatis', () => { Object.assign(f, { balik: false, dx: 0, dy: 0, skala: 1 }); berubah(); }),

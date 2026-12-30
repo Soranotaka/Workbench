@@ -5,7 +5,7 @@ export const BARIS = ['bawah', 'kiri', 'kanan', 'atas'];
 export const ANGKA = { tinggi: 96, kepalaX: 64, kakiY: 120 };
 export const POSE_MAKS = 6;
 export const BARIS_MAKS = 4;
-const AMBANG = 40; // alpha di bawah ini dianggap transparan
+export const AMBANG = 40; // alpha di bawah ini dianggap transparan
 const BINTIK = 0.02; // potongan lepas di bawah 2% potongan terbesar diabaikan
 
 // Angka dari teks preset, misalnya "setara 96 px", "kepala di x 64", "kaki di y 120".
@@ -22,14 +22,14 @@ export function angkaPreset(preset) {
   };
 }
 
-const tengahDaftar = (daftar) => {
+export const tengahDaftar = (daftar) => {
   const a = [...daftar].sort((x, y) => x - y);
   const i = a.length >> 1;
   return a.length % 2 ? a[i] : (a[i - 1] + a[i]) / 2;
 };
 
 // Potongan-potongan yang bersambung, tanpa bintik lepas. Tiap potongan menyimpan "lari" [y, awal, akhir].
-function potongan({ rgba, w, h }, x0 = 0, x1 = w, y0 = 0, y1 = h, bintik = BINTIK) {
+export function potongan({ rgba, w, h }, x0 = 0, x1 = w, y0 = 0, y1 = h, bintik = BINTIK) {
   const lari = [];
   const induk = [];
   const akar = (i) => {
@@ -104,7 +104,7 @@ function ikutkan(kelompok, kecil) {
   return kelompok;
 }
 
-function bagiKolom(isi, w) {
+export function bagiKolom(isi, w) {
   // Bagian kecil yang terpisah (misalnya ujung syal) ikut pose terdekat.
   const mentah = kelompokkan(isi, 'x0', 'x1');
   const besar = mentah.reduce((m, k) => Math.max(m, k.luas), 0);
@@ -121,10 +121,11 @@ function bagiKolom(isi, w) {
 }
 
 // Baris pose. Pita yang pendek (topi, syal) atau yang celahnya sangat tipis ikut baris terdekat.
-function bagiBaris(isi, h) {
+// pendek: pita di bawah bagian ini dari pita tertinggi dianggap pendek.
+export function bagiBaris(isi, h, pendek = 0.5) {
   const mentah = kelompokkan(isi, 'y0', 'y1');
   const tinggi = mentah.reduce((m, k) => Math.max(m, k.x1 - k.x0), 0);
-  let pita = ikutkan(mentah, (k) => k.x1 - k.x0 < tinggi * 0.5);
+  let pita = ikutkan(mentah, (k) => k.x1 - k.x0 < tinggi * pendek);
   for (let i; (i = pita.findIndex((k, j) => j < pita.length - 1 && pita[j + 1].x0 - k.x1 < tinggi * 0.03)) >= 0;) pita = gabungDua(pita, i);
   const padat = new Uint32Array(h);
   for (const p of isi) for (const [y, a, b] of p.lari) padat[y] += b - a;
@@ -153,14 +154,17 @@ export function garisPotong({ kelompok, kolom }, n) {
   const lebar = ((k.at(-1)?.x1 ?? w) - awal) / n;
   const garis = [0];
   for (let i = 1; i < n; i++) {
-    const ideal = Math.round(awal + lebar * i);
-    let pilih = ideal;
-    for (let d = 1; d <= lebar / 4; d++) {
-      for (const x of [ideal - d, ideal + d]) if (kolom[x] < kolom[pilih]) pilih = x;
-    }
-    garis.push(pilih);
+    garis.push(geserKeKosong(kolom, Math.round(awal + lebar * i), lebar / 4));
   }
   return [...garis, w];
+}
+// Titik paling kosong di sekitar "ideal", paling jauh "jauh" piksel.
+export function geserKeKosong(kolom, ideal, jauh) {
+  let pilih = ideal;
+  for (let d = 1; d <= jauh; d++) {
+    for (const x of [ideal - d, ideal + d]) if (kolom[x] < kolom[pilih]) pilih = x;
+  }
+  return pilih;
 }
 
 // Memotong gambar menjadi pose terukur, urut kiri ke kanan lalu atas ke bawah. Potongan tanpa tokoh dilewati.
@@ -248,9 +252,9 @@ export function skalaSet(frames, sumber, tinggi = ANGKA.tinggi) {
 export const cerminkan = (f) => ({ ...f, balik: !f.balik, dx: -f.dx });
 
 // ---------- Menempatkan ----------
-// Satu sel 128×128. Piksel terbawah tokoh jatuh di baris kakiY, tengah kepala di kepalaX.
-export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam = false) {
-  const hasil = new Uint8ClampedArray(SEL * SEL * 4);
+// Satu sel persegi (bawaan 128×128). Piksel terbawah tokoh jatuh di baris kakiY, tengah kepala di kepalaX.
+export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam = false, sisi = SEL) {
+  const hasil = new Uint8ClampedArray(sisi * sisi * 4);
   const s = skalaSumber * f.skala;
   const arah = f.balik ? -1 : 1;
   const [y0, y1] = [f.y0 ?? 0, f.y1 ?? h]; // draf lama belum punya batas baris
@@ -258,14 +262,14 @@ export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam =
   const keY = (y) => f.ukur.bawah + (y - angka.kakiY - 1 - f.dy) / s;
 
   if (tajam) {
-    for (let y = 0; y < SEL; y++) {
+    for (let y = 0; y < sisi; y++) {
       const sy = Math.floor(keY(y + 0.5));
       if (sy < y0 || sy >= y1) continue;
-      for (let x = 0; x < SEL; x++) {
+      for (let x = 0; x < sisi; x++) {
         const sx = Math.floor(keX(x + 0.5));
         if (sx < f.x0 || sx >= f.x1) continue;
         const i = (sy * w + sx) * 4;
-        hasil.set(rgba.subarray(i, i + 4), (y * SEL + x) * 4);
+        hasil.set(rgba.subarray(i, i + 4), (y * sisi + x) * 4);
       }
     }
     return hasil;
@@ -280,11 +284,11 @@ export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam =
     }
     return isi;
   };
-  const kolom = Array.from({ length: SEL }, (_, x) => bobot(keX(x), keX(x + 1), f.x0, f.x1));
-  for (let y = 0; y < SEL; y++) {
+  const kolom = Array.from({ length: sisi }, (_, x) => bobot(keX(x), keX(x + 1), f.x0, f.x1));
+  for (let y = 0; y < sisi; y++) {
     const baris = bobot(keY(y), keY(y + 1), y0, y1);
     if (!baris.length) continue;
-    for (let x = 0; x < SEL; x++) {
+    for (let x = 0; x < sisi; x++) {
       let r = 0, g = 0, b = 0, a = 0;
       for (const [sy, by] of baris) {
         for (const [sx, bx] of kolom[x]) {
@@ -297,7 +301,7 @@ export function gambarSel({ rgba, w, h }, f, skalaSumber, angka = ANGKA, tajam =
         }
       }
       if (a < 0.5) continue;
-      hasil.set([r / a, g / a, b / a, a], (y * SEL + x) * 4);
+      hasil.set([r / a, g / a, b / a, a], (y * sisi + x) * 4);
     }
   }
   return hasil;

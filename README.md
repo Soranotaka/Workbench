@@ -2,7 +2,7 @@
 HIDUP JOKOWI
 
 
-Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyusun lembar jalan dan potret (WB-3a, WB-3b), dan daftar aset (WB-4).
+Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyusun lembar jalan dan potret (WB-3a, WB-3b), daftar aset (WB-4), dan lembar tempur (WB-5).
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
@@ -29,6 +29,12 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - Draf baru mulai dari arah kanan. Gambar 2 baris atau lebih dipotong per baris, lalu per kolom.
 - "Bersihkan" menyala pada draf baru; draf lama tetap seperti semula sampai dicentang.
 
+## Lembar tempur
+- Semua aturan ukuran, baris, nama berkas, dan batas ada di satu tabel: `js/format.js`.
+- Satu draf per jenis, pemilik, dan penampilan: `wb_main` kunci `tempur:<jenis>:<id>:<penampilan>`, gambarnya di `susun:<id gambar>`. Tidak ikut backup, termasuk titik serang.
+- Tinggi tubuh diukur pada baris pertama yang berisi. Antar gambar sumber: tokoh disamakan lewat lebar kepala, monster lewat luas tubuh.
+- Nama berkas monster selalu berawalan `mon_`; ditambahkan bila ID-nya belum memakainya. 1 KB = 1000 byte.
+
 ## Potret
 - Kanvas 512×512: garis mata y 185, tengah mata x 247, tinggi kepala 220 px. Kualitas WebP diturunkan sampai ≤120 KB (120.000 byte).
 - Kolom opsional pada penampilan (ikut backup): `portraitNormal` = `{ w, h, scale, x, y, points }` dan `skinNo`. Disimpan saat `normal` disimpan.
@@ -40,6 +46,7 @@ HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, ga
 `js/gambar.js` (backup <-> piksel) + `js/berkas.js` (canvas, unduh, galeri),
 `js/preset.js` (preset bawaan + ubahan), `js/prompt.js` (penyusun prompt), `js/tab-prompt.js`, `js/atur-preset.js`,
 `js/sprite.js` (potong, ukur, tempatkan), `js/draf.js` (draf Susun), `js/pratinjau.js`, `js/tab-susun.js`,
+`js/format.js` (aturan lembar tempur), `js/tempur.js` (potong kisi, skala, letak), `js/tab-tempur.js`, `js/alat-susun.js` (bagian layar bersama),
 `js/potret.js` (penempatan dan pemeriksaan potret), `js/tab-potret.js`,
 `js/aset.js` (urutan dan hitungan aset), `js/tab-aset.js`,
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.

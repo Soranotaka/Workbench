@@ -6,6 +6,7 @@
 import * as db from './db.js';
 import { salin } from './model.js';
 import { analisis, bersihkan, BARIS } from './sprite.js';
+import { FORMAT } from './format.js';
 
 const KUNCI = 'susun';
 const kunciGambar = (id) => `${KUNCI}:${id}`;
@@ -17,15 +18,16 @@ export const drafBaru = (id, appearance, n) => ({
   sumber: [], frame: Object.fromEntries(BARIS.map((a) => [a, []])),
 });
 
-export async function muatDraf() {
+export async function muatDraf(kunci = KUNCI) {
   await antre;
-  return (await db.ambil(KUNCI))[0] ?? null;
+  return (await db.ambil(kunci))[0] ?? null;
 }
 
 let antre = Promise.resolve();
 // baru: { idSumber: Blob }, buang: [idSumber]. Ditulis bersama drafnya, semua atau tidak sama sekali.
-export function simpanDraf(draf, { baru = {}, buang = [] } = {}) {
-  const isi = { [KUNCI]: salin(draf) };
+// draf null = kunci dihapus.
+export function simpanDraf(draf, { baru = {}, buang = [] } = {}, kunci = KUNCI) {
+  const isi = { [kunci]: draf ? salin(draf) : undefined };
   for (const [id, blob] of Object.entries(baru)) isi[kunciGambar(id)] = blob;
   for (const id of buang) {
     isi[kunciGambar(id)] = undefined;
@@ -33,6 +35,23 @@ export function simpanDraf(draf, { baru = {}, buang = [] } = {}) {
     piksel.delete(id + BERSIH);
   }
   const tugas = antre.then(() => db.tulisLepas(isi));
+  antre = tugas.catch(() => {});
+  return tugas;
+}
+
+// ---------- Lembar tempur ----------
+// Satu draf per jenis, pemilik, dan penampilan. Isinya dijelaskan di tempur.js.
+export const kunciTempur = (jenis, id, appearance) => `tempur:${jenis}:${id}:${appearance}`;
+
+// ID kartu diganti: draf tempurnya ikut pindah.
+export function pindahDrafTempur(lama, baru, penampilan) {
+  const kunci = Object.keys(FORMAT).flatMap((j) => penampilan.map((p) => [kunciTempur(j, lama, p), kunciTempur(j, baru, p)]));
+  const tugas = antre.then(async () => {
+    const isi = await db.ambil(...kunci.map(([k]) => k));
+    const pindah = {};
+    isi.forEach((d, i) => { if (d) Object.assign(pindah, { [kunci[i][0]]: undefined, [kunci[i][1]]: { ...d, id: baru } }); });
+    await db.tulisLepas(pindah);
+  });
   antre = tugas.catch(() => {});
   return tugas;
 }
