@@ -3,6 +3,7 @@ import { jumlahKartu } from './model.js';
 import { store, muat, padaMuatUlang, segarkanBilaBerubah } from './store.js';
 import { el, tombol, toast, tutupSemua, mulaiRiwayat } from './ui.js';
 import { tampilTokoh, lupakanRiwayat } from './tokoh.js';
+import { tampilPrompt } from './tab-prompt.js';
 import { tampilBackup, bukaPulihkan, aturPenyegar } from './backup.js';
 
 const TAB = [['aset', 'Aset'], ['tokoh', 'Tokoh'], ['prompt', 'Prompt'], ['susun', 'Susun']];
@@ -28,7 +29,7 @@ function tampilAset(wadah) {
 const HALAMAN = {
   aset: tampilAset,
   tokoh: tampilTokoh,
-  prompt: (w) => w.append(el('h1', {}, 'Prompt'), menyusul('Penyusun prompt gambar.')),
+  prompt: tampilPrompt,
   susun: (w) => w.append(el('h1', {}, 'Susun'), menyusul('Perakit sprite.')),
 };
 

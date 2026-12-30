@@ -2,7 +2,7 @@
 HIDUP JOKOWI
 
 
-Alat bantu pribadi: kartu tokoh game (WB-1). Tab Prompt, Susun, dan daftar Aset menyusul.
+Alat bantu pribadi: kartu tokoh game (WB-1) dan penyusun prompt gambar (WB-2). Susun dan daftar Aset menyusul.
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
@@ -20,6 +20,7 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, gabung/ganti),
 `js/catatan.js` (pembaca catatan Gemini), `js/store.js` + `js/db.js` (simpan otomatis),
 `js/gambar.js` (backup <-> piksel) + `js/berkas.js` (canvas, unduh, galeri),
+`js/preset.js` (preset bawaan + ubahan), `js/prompt.js` (penyusun prompt), `js/tab-prompt.js`, `js/atur-preset.js`,
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.
 
 ## Uji

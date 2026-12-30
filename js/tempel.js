@@ -13,7 +13,7 @@ export function bukaTempelCatatan(idKartu, sesudah) {
   const kotak = el('textarea', { class: 'kotak-tempel', placeholder: 'Tempel jawaban Gemini di sini', spellcheck: 'false' });
   const salah = el('p', { class: 'bahaya', role: 'alert' });
   halaman.isi.append(kotak, salah, tombol('Baca', () => {
-    const bagian = bacaCatatan(kotak.value);
+    const bagian = bacaCatatan(kotak.value, store.data.characters);
     if (!bagian.length) {
       salah.textContent = 'Tidak ada kolom yang bisa dibaca (atau semuanya "tidak terlihat").';
       return;
@@ -40,7 +40,7 @@ export function bukaTempelCatatan(idKartu, sesudah) {
         return sumber?.[k] ?? '';
       };
       const aturCentang = () => {
-        p.centang = new Set(p.id ? Object.keys(p.b.kolom).filter((k) => kosong(lamaDari(k))) : []);
+        p.centang = new Set(p.id && !p.b.ganda ? Object.keys(p.b.kolom).filter((k) => kosong(lamaDari(k))) : []);
       };
       const baris = (k) => el('div', { class: 'banding' },
         el('label', { class: 'centang' },
@@ -60,6 +60,8 @@ export function bukaTempelCatatan(idKartu, sesudah) {
         const adaPenampilan = KOLOM_PENAMPILAN.some((k) => k in p.b.kolom);
         wadah.replaceChildren(
           el('h2', {}, p.b.judul || '(tanpa judul)'),
+          p.b.ganda ? el('p', { class: 'peringatan', role: 'alert' },
+            'Ada label yang muncul dua kali. Mungkin beberapa tokoh tergabung di sini. Periksa dulu; tidak ada yang dicentang.') : '',
           el('label', {}, 'Untuk tokoh', el('select', {
             value: p.id,
             onchange: (e) => { p.id = e.target.value; aturKunci(); aturCentang(); gambar(); },

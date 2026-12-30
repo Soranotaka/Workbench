@@ -1,6 +1,6 @@
 // Tab Tokoh: daftar, halaman kartu, batalkan, hapus, ganti ID.
 import {
-  KELOMPOK, JENIS_OBJEK, IDENTITAS, CIRI, PENAMPILAN, OBJEK, POLA_ID, kosong, salin, idDariNama, idTerpakai,
+  KELOMPOK, JENIS_OBJEK, IDENTITAS, CIRI, PENAMPILAN, OBJEK, MONSTER, POLA_ID, kosong, salin, idDariNama, idTerpakai,
   tokohBaru, objekBaru, penampilanBaru, kunciPenampilanBaru, hitungKosong, gantiId,
 } from './model.js';
 import { store, ubah, simpan, catatPerubahan, padaStatus } from './store.js';
@@ -155,7 +155,7 @@ async function kartuBaru(objek) {
 }
 
 // ---------- Halaman kartu ----------
-export function bukaKartu(idAwal, objek = false) {
+export function bukaKartu(idAwal, objek = false, sesudah) {
   let id = idAwal;
   const terbuka = new Set(['identitas', 'ciri', 'penampilan', 'objek']);
   const tanda = el('span', { class: 'tanda', role: 'status' }, 'Tersimpan');
@@ -163,7 +163,7 @@ export function bukaKartu(idAwal, objek = false) {
     tanda.textContent = { menyimpan: 'Menyimpan…', tersimpan: 'Tersimpan', gagal: 'Gagal menyimpan!' }[s];
     tanda.classList.toggle('bahaya', s === 'gagal');
   });
-  const halaman = layar('', { kanan: tanda, saatTutup: () => { lepasStatus(); segarkanDaftar(); } });
+  const halaman = layar('', { kanan: tanda, saatTutup: () => { lepasStatus(); segarkanDaftar(); sesudah?.(); } });
   const tombolBatal = tombol('↶ Batalkan perubahan terakhir', () => {
     const batal = riwayat.get(id)?.pop();
     if (!batal) return;
@@ -194,6 +194,8 @@ export function bukaKartu(idAwal, objek = false) {
       const opsi = Object.entries(tipe === 'jenis' ? JENIS_OBJEK : KELOMPOK);
       masukan = el('select', { value: nilai, onchange: (e) => saatUbah(e.target.value) },
         el('option', { value: '' }, 'Belum diisi'), opsi.map(([v, t]) => el('option', { value: v }, t)));
+      // Jenis objek menentukan kolom yang tampil.
+      if (tipe === 'jenis') masukan.addEventListener('change', () => { tercatat = false; gambar(); });
     } else {
       masukan = el(tipe === 'panjang' ? 'textarea' : 'input', {
         value: String(nilai), placeholder: 'Belum diisi', autocomplete: 'off', rows: tipe === 'panjang' ? 2 : false,
@@ -337,7 +339,7 @@ export function bukaKartu(idAwal, objek = false) {
     halaman.isi.replaceChildren(
       el('p', { class: 'ket' }, 'ID: ' + id),
       tombolBatal,
-      ...(objek ? [lipat('objek', 'Objek', OBJEK.map((k) => sederhana(k)))] : [
+      ...(objek ? [lipat('objek', 'Objek', [...OBJEK, ...(kartu.type === 'monster' ? MONSTER : [])].map((k) => sederhana(k)))] : [
         tombol('📋 Tempel catatan', () => bukaTempelCatatan(id, gambar), 'utama lebar'),
         lipat('identitas', 'Identitas', IDENTITAS.map((k) => sederhana(k))),
         lipat('ciri', 'Ciri tetap', CIRI.map((k) => sederhana(k, 'traits'))),
