@@ -2,7 +2,7 @@
 HIDUP JOKOWI
 
 
-Alat bantu pribadi: kartu tokoh game (WB-1) dan penyusun prompt gambar (WB-2). Susun dan daftar Aset menyusul.
+Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), dan penyusun lembar jalan (WB-3a). Daftar Aset menyusul.
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
@@ -17,11 +17,17 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - Ekspresi khas bisa ditempel sekaligus: `### id_atau_nama`, lalu baris seperti `marah: teks`.
 - "Batalkan perubahan terakhir" berlaku selama halaman belum dimuat ulang.
 
+## Susun
+- Draf tersimpan di `wb_main` kunci `susun` dan `susun:<id gambar>`. Tidak ikut backup dan tidak menaikkan `rev`.
+- Kepala di x 64, kaki di y 120, tinggi 96 px. Bisa diubah lewat teks preset jalan: "setara 96 px", "kepala di x 64", "kaki di y 120".
+- Tinggi 96 px dihitung per arah, jadi arah yang sudah jadi tidak berubah saat arah lain diisi.
+
 ## Berkas
 HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, gabung/ganti),
 `js/catatan.js` (pembaca catatan Gemini), `js/store.js` + `js/db.js` (simpan otomatis),
 `js/gambar.js` (backup <-> piksel) + `js/berkas.js` (canvas, unduh, galeri),
 `js/preset.js` (preset bawaan + ubahan), `js/prompt.js` (penyusun prompt), `js/tab-prompt.js`, `js/atur-preset.js`,
+`js/sprite.js` (potong, ukur, tempatkan), `js/draf.js` (draf Susun), `js/pratinjau.js`, `js/tab-susun.js`,
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.
 
 ## Uji

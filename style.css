@@ -93,3 +93,23 @@ summary { min-height: 44px; padding: 10px 12px; cursor: pointer; font-weight: 60
 #toast { position: fixed; left: 8px; right: 8px; bottom: 76px; z-index: 30; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .toast { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; pointer-events: auto; background: var(--latar); max-width: 620px; margin: 0 auto; width: 100%; }
 .toast button { flex: none; }
+
+/* Susun */
+.papan { background: repeating-conic-gradient(#2A3B50 0% 25%, #1C2B3E 0% 50%) 0 0 / 16px 16px; }
+.mini { position: relative; margin: 8px 0; }
+.mini img { display: block; width: 100%; }
+.mini i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bahaya); }
+.kisi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.frame { position: relative; padding: 0; aspect-ratio: 1; border-radius: 8px; overflow: hidden; }
+.frame canvas { display: block; width: 100%; }
+.frame span { position: absolute; left: 4px; top: 2px; font-size: 13px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.frame.aktif { outline: 3px solid var(--aksen); }
+.frame.kosong { border: 1px dashed var(--garis); display: grid; place-items: center; font-size: 13px; color: var(--redup); }
+.besar { width: 256px; max-width: 100%; margin: 8px auto; }
+.besar canvas { display: block; width: 100%; }
+.besar canvas, .pra-diam, .pra-jalan { image-rendering: pixelated; }
+.geser { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.skala { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.skala span { flex: 1; }
+.pra-diam { display: block; width: 256px; max-width: 100%; margin: 8px auto; }
+.pra-jalan, .lembar { display: block; width: 100%; margin: 8px 0; }

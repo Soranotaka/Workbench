@@ -1,0 +1,87 @@
+// Draf Susun: satu draf aktif di IndexedDB, terpisah dari data utama. Juga membaca gambar sumber.
+// Draf: { id, appearance, n, arah, cermin, tajam, bentukGame, sumber: [...], frame: { bawah, kiri, kanan, atas } }
+//   sumber: { id, arah, w, h, jumlah, garis, kepala, skala, latar, tepi, ganti, mini }
+//   frame:  { id, s (id sumber), x0, x1, ukur, balik, dx, dy, skala }
+import * as db from './db.js';
+import { salin } from './model.js';
+import { analisis, BARIS } from './sprite.js';
+
+const KUNCI = 'susun';
+const kunciGambar = (id) => `${KUNCI}:${id}`;
+const SISI_MAKS = 2048;
+const SISI_MINI = 480;
+
+export const drafBaru = (id, appearance, n) => ({
+  id, appearance, n, arah: 'bawah', cermin: true, tajam: false, bentukGame: false,
+  sumber: [], frame: Object.fromEntries(BARIS.map((a) => [a, []])),
+});
+
+export async function muatDraf() {
+  await antre;
+  return (await db.ambil(KUNCI))[0] ?? null;
+}
+
+let antre = Promise.resolve();
+// baru: { idSumber: Blob }, buang: [idSumber]. Ditulis bersama drafnya, semua atau tidak sama sekali.
+export function simpanDraf(draf, { baru = {}, buang = [] } = {}) {
+  const isi = { [KUNCI]: salin(draf) };
+  for (const [id, blob] of Object.entries(baru)) isi[kunciGambar(id)] = blob;
+  for (const id of buang) {
+    isi[kunciGambar(id)] = undefined;
+    piksel.delete(id);
+  }
+  const tugas = antre.then(() => db.tulisLepas(isi));
+  antre = tugas.catch(() => {});
+  return tugas;
+}
+
+// ---------- Piksel sumber ----------
+// Paling banyak dua gambar terbuka di memori, sisanya dibaca lagi dari IndexedDB bila perlu.
+const piksel = new Map();
+function ingat(id, gambar) {
+  piksel.delete(id);
+  piksel.set(id, gambar);
+  if (piksel.size > 2) piksel.delete(piksel.keys().next().value);
+  return gambar;
+}
+
+export async function ambilPiksel(id) {
+  if (piksel.has(id)) return ingat(id, piksel.get(id));
+  await antre;
+  const [blob] = await db.ambil(kunciGambar(id));
+  if (!blob) throw Object.assign(new Error('Gambar sumber hilang.'), { hilang: id });
+  const { kanvas, gambar } = await keKanvas(blob);
+  kanvas.width = 0;
+  return ingat(id, gambar);
+}
+
+async function keKanvas(berkas) {
+  const peta = await createImageBitmap(berkas);
+  const k = Math.min(1, SISI_MAKS / Math.max(peta.width, peta.height));
+  const kanvas = document.createElement('canvas');
+  kanvas.width = Math.max(1, Math.round(peta.width * k));
+  kanvas.height = Math.max(1, Math.round(peta.height * k));
+  const ctx = kanvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(peta, 0, 0, kanvas.width, kanvas.height);
+  peta.close();
+  const { width: w, height: h } = kanvas;
+  return { kanvas, gambar: { rgba: ctx.getImageData(0, 0, w, h).data, w, h } };
+}
+
+// Berkas dari galeri -> piksel yang sudah dikecilkan, PNG-nya, dan gambar mini untuk layar.
+export async function bacaSumber(berkas) {
+  const { kanvas, gambar } = await keKanvas(berkas);
+  const { w, h } = gambar;
+  const blob = await new Promise((ok, gagal) => kanvas.toBlob((b) => (b ? ok(b) : gagal(new Error('Gambar gagal dibaca.'))), 'image/png'));
+  const k = Math.min(1, SISI_MINI / Math.max(w, h));
+  const kecil = document.createElement('canvas');
+  kecil.width = Math.max(1, Math.round(w * k));
+  kecil.height = Math.max(1, Math.round(h * k));
+  kecil.getContext('2d').drawImage(kanvas, 0, 0, kecil.width, kecil.height);
+  const mini = kecil.toDataURL('image/png');
+  kanvas.width = 0;
+  const id = crypto.randomUUID();
+  ingat(id, gambar);
+  return { id, gambar, blob, mini, hasil: analisis(gambar) };
+}

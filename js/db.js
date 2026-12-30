@@ -45,3 +45,17 @@ export async function tulis(revDiharapkan, buatIsi) {
     tx.onerror = tx.onabort = () => gagal(bentrok ? Object.assign(new Error('bentrok'), { bentrok: true }) : tx.error);
   });
 }
+
+// Menulis kunci di luar data utama (draf Susun) tanpa menyentuh "rev". Nilai undefined berarti dihapus.
+export async function tulisLepas(isi) {
+  const db = await buka();
+  return new Promise((ok, gagal) => {
+    const tx = db.transaction('kv', 'readwrite');
+    for (const [k, v] of Object.entries(isi)) {
+      if (v === undefined) tx.objectStore('kv').delete(k);
+      else tx.objectStore('kv').put(v, k);
+    }
+    tx.oncomplete = () => ok();
+    tx.onerror = tx.onabort = () => gagal(tx.error);
+  });
+}
