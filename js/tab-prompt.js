@@ -3,7 +3,7 @@ import { JENIS_OBJEK } from './model.js';
 import { daftarPreset } from './preset.js';
 import {
   EKSPRESI, ARAH, POSE, ALASAN, WALK, daftarArah, walkBawaan, daftarBagian, cariKartuPrompt, susunPrompt,
-  susunPerbaikan, tandaiSiap, idAset,
+  susunPerbaikan, tandaiSiap, idAset, pakaiSenjata,
 } from './prompt.js';
 import { store, ubah } from './store.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
@@ -123,7 +123,7 @@ export function tampilPrompt(wadah) {
         (v) => { pilih.pose = v; }));
       if (pilih.pose === 'bebas') isi.push(tulisan('Tulis posenya', pilih.poseTeks, (v) => { pilih.poseTeks = v; }));
     }
-    if (preset.senjata) {
+    if (pakaiSenjata(preset, pilih.ekspresi)) {
       const nilai = pilih.senjata ?? (preset.senjata === 'tanpa' ? 'tanpa' : 'penampilan');
       isi.push(pilihan('Senjata', nilai, opsiDari([['tanpa', 'Tanpa senjata'], ['penampilan', 'Dari penampilan'], ['khusus', 'Khusus (tulis sekarang)']]),
         (v) => { pilih.senjata = v; }));

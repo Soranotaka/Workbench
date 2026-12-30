@@ -15,6 +15,10 @@ export const EKSPRESI = {
   sakit: 'satu mata menyipit, gigi terkatup, napas berat, bahu sedikit turun, tanpa luka',
 };
 
+// Potret selain "normal" hanya mengubah wajah, jadi senjata tidak dibahas sama sekali.
+export const pakaiSenjata = (preset, ekspresi) => !!preset.senjata
+  && !(preset.jenis === 'potret' && Object.hasOwn(EKSPRESI, ekspresi) && ekspresi !== 'normal');
+
 export const ARAH = { kanan: 'Kanan', bawah: 'Bawah', atas: 'Atas', kiri: 'Kiri' };
 export const daftarArah = (cermin) => Object.keys(ARAH).filter((a) => a !== 'kiri' || !cermin);
 const HADAP = {
@@ -125,7 +129,7 @@ export function susunPrompt(data, opsi) {
   const p = tampil ?? {};
   const sel = jenis === 'bos_tempur' || jenis === 'bos_jurus' ? 256 : selMonster(kartu);
   const jurus = daftarJurus(kartu);
-  const senjata = preset.senjata ? opsi.senjata ?? (preset.senjata === 'tanpa' ? 'tanpa' : 'penampilan') : null;
+  const senjata = pakaiSenjata(preset, opsi.ekspresi) ? opsi.senjata ?? (preset.senjata === 'tanpa' ? 'tanpa' : 'penampilan') : null;
 
   // Ciri tetap dan penampilan
   const ciri = [];
@@ -141,7 +145,9 @@ export function susunPrompt(data, opsi) {
     baris(penampilan, 'Pakaian', p.clothing);
     baris(penampilan, 'Aksesori', p.accessories);
     baris(penampilan, 'Palet warna', p.palette);
-    if (senjata === 'tanpa') {
+    if (senjata === null) {
+      // tidak ada baris senjata
+    } else if (senjata === 'tanpa') {
       penampilan.push('Senjata: tidak ada. Hapus semua senjata beserta sarungnya (sarung pedang, holster, tempat anak panah, tali pengikat), walau terlihat pada gambar lampiran.');
     } else if (senjata === 'penampilan') baris(penampilan, 'Senjata', perlu(p.weapon, 'Senjata'));
     else baris(penampilan, 'Senjata', perlu(opsi.senjataTeks, 'Senjata khusus (tulis di atas)'));

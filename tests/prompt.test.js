@@ -75,6 +75,21 @@ test('tiga mode senjata dan bawaan preset', () => {
   assert.equal(d.characters[0].appearances[0].weapon, 'PEDANG1');
 });
 
+test('potret selain normal: tidak ada baris senjata sama sekali', () => {
+  const d = contoh();
+  const salinan = gandakanPreset(d, 'potret');
+  for (const preset of ['potret', salinan]) {
+    for (const senjata of [undefined, 'tanpa', 'penampilan', 'khusus']) {
+      const h = buat(d, preset, { ekspresi: 'marah', senjata, senjataTeks: 'TOMBAK9' });
+      assert.ok(!/Senjata|sarung|PEDANG1|TOMBAK9/i.test(h.langkah[0].teks), `${preset} ${senjata}`);
+      assert.deepEqual(h.kosong, []);
+    }
+  }
+  d.characters[0].appearances[0].weapon = '';
+  assert.deepEqual(buat(d, 'potret', { ekspresi: 'marah', senjata: 'penampilan' }).kosong, []);
+  assert.match(satu(d, 'potret', { ekspresi: 'normal' }), /Senjata: tidak ada/);
+});
+
 test('ukuran boleh diganti, sel akhir tidak ikut', () => {
   const t = satu(contoh(), 'jalan6', { ukuran: '999×111' });
   assert.match(t, /Ukuran gambar: 999×111\./);
