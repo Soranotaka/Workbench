@@ -1,4 +1,4 @@
-// Tab Suara, bagian Daftar: kebutuhan suara game yang dibuka, tempel daftar, kredit, dan cari di web.
+// Tab Suara: pintu ke Buat efek, lalu daftar kebutuhan suara game yang dibuka, tempel daftar, kredit, dan cari di web.
 // Berkas suara tidak dipilih atau disimpan di sini.
 import { kosong, salin } from './model.js';
 import {
@@ -9,6 +9,7 @@ import { store, ubah, simpan, catatPerubahan } from './store.js';
 import { aktif } from './game.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
 import { ingat, ambilRiwayat } from './tokoh.js';
+import { bukaEfek } from './tab-efek.js';
 
 const saring = { jenis: '', status: '' };
 const daftarSuara = () => store.data.sounds ?? [];
@@ -38,6 +39,10 @@ export function tampilSuara(wadah) {
   }, el('option', { value: '' }, 'Semua'), opsi(peta)));
 
   wadah.append(el('h1', {}, 'Suara'), el('section', { class: 'panel bagian' },
+    el('h2', {}, 'Buat efek'),
+    el('p', { class: 'ket' }, 'Bunyi pendek dibuat di HP, lalu disimpan sebagai .ogg.'),
+    tombol('Buat efek', () => bukaEfek(null, isiHasil), 'lebar')),
+  el('section', { class: 'panel bagian' },
     el('h2', {}, 'Daftar'),
     tombol('+ Kebutuhan', () => suaraBaru(isiHasil), 'utama lebar'),
     tombol('Tempel daftar', () => bukaTempel(isiHasil), 'lebar'),
@@ -201,6 +206,8 @@ function bukaSuara(id, sesudah) {
     }, 'lebar');
     aturBatal();
     halaman.isi.replaceChildren(
+      // Sesudah layar efek ditutup, isian di sini digambar ulang (status, nama berkas, sumber).
+      s.jenis === 'efek' || !s.jenis || s.resep ? tombol('Buat sendiri', () => bukaEfek(id, gambar), 'utama lebar') : '',
       tombol('Cari di web', () => bukaCari(cari()), 'utama lebar'),
       awas,
       pilihan('Status', 'status', STATUS_SUARA, statusSuara(s)),

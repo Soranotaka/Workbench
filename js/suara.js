@@ -1,5 +1,6 @@
 // Daftar suara: batas per jenis, tempelan, saringan, kredit, dan pencarian di web. Tanpa DOM.
 // Bidang data (semuanya boleh tidak ada): data.sounds, data.soundTypes (jenis pencarian tambahan), data.soundLimits.
+// Satu suara boleh punya resep (efek buatan sendiri, lihat efek.js).
 import { JENIS_SUARA, STATUS_SUARA, LISENSI, idDariNama, kosong, salin } from './model.js';
 
 // Bawaan Menara Aeterna. Disalin ke data game saat suara pertama dicatat. 1 KB = 1000 byte.
@@ -100,8 +101,11 @@ export function bacaTempelan(teks, daftar = []) {
 }
 
 // ---------- Kredit ----------
+// Buatan sendiri: punya resep dan tidak mencatat asal dari luar.
+export const buatanSendiri = (s) => !!s.resep && ['pembuat', 'lisensi', 'tautan'].every((k) => kosong(s[k]));
+
 // Suara yang dipakai: sudah ada bahan atau selesai. CC-BY selalu ikut, apa pun statusnya.
-export const masukKredit = (s) => statusSuara(s) !== 'belum' || s.lisensi === 'cc_by';
+export const masukKredit = (s) => !buatanSendiri(s) && (statusSuara(s) !== 'belum' || s.lisensi === 'cc_by');
 
 // Peringatan lisensi satu suara, atau ''.
 export function peringatan(s) {
@@ -126,6 +130,25 @@ export function kredit(daftar) {
     jumlah: unik.length,
     peringatan: dipakai.filter(peringatan).map((s) => `${[s.kode, namaSuara(s)].filter((x, i, a) => x && a.indexOf(x) === i).join(' ')}: ${peringatan(s)}`),
   };
+}
+
+// ---------- Efek buatan sendiri ----------
+export const ASAL_SENDIRI = 'Buatan sendiri (Workbench)';
+
+// Nama berkas dari kebutuhan (kolom "Nama berkas" menang), atau dari resepnya.
+export function namaBerkasEfek(s, resep) {
+  if (!s) return `efek_${resep.macam}_${resep.acak}.ogg`;
+  const tulisan = (s.berkas ?? '').trim().replace(/\.(ogg|mp3|wav|webm|m4a)$/i, '');
+  return `${tulisan || s.id}.ogg`;
+}
+
+// gantiAsal: buang catatan asal dari luar, karena bunyinya sekarang buatan sendiri.
+export function pakaiResep(s, resep, berkas, gantiAsal = false) {
+  s.resep = salin(resep);
+  s.berkas = berkas;
+  if (statusSuara(s) === 'belum') s.status = 'bahan';
+  if (gantiAsal) Object.assign(s, { judul: '', sumber: '', pembuat: '', lisensi: '', tautan: '' });
+  if (kosong(s.sumber)) s.sumber = ASAL_SENDIRI;
 }
 
 // ---------- Cari di web ----------
