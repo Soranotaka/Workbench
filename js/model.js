@@ -212,23 +212,30 @@ export function validasi(data) {
   return data;
 }
 
-// Teks tempelan -> data sah. Kolom tak dikenal dibiarkan apa adanya.
-export function bacaBackup(teks) {
+// Label game di backup: ditambahkan saat ekspor, dilepas saat dibaca, jadi tidak ikut dibandingkan atau digabung.
+const labelSah = (g) => objekBiasa(g) && typeof g.id === 'string' && POLA_ID.test(g.id) && typeof g.nama === 'string' && g.nama.trim() !== '';
+
+// Teks tempelan -> { data, label }. label null = backup lama. Kolom tak dikenal dibiarkan apa adanya.
+export function bacaBackupBerlabel(teks) {
   const bersih = String(teks).replace(/^\uFEFF/, '').trim();
   if (!bersih) throw new Error('Kotak masih kosong. Tempel teks backup dulu.');
-  let data;
+  let isi;
   try {
-    data = JSON.parse(bersih);
+    isi = JSON.parse(bersih);
   } catch {
     throw new Error('Teks rusak atau terpotong, jadi tidak bisa dibaca. Salin ulang seluruh backup.');
   }
-  if (!objekBiasa(data) || data.app !== 'workbench') throw new Error('Ini bukan backup Workbench.');
-  data = migrasi(data);
+  if (!objekBiasa(isi) || isi.app !== 'workbench') throw new Error('Ini bukan backup Workbench.');
+  const { game = null, ...tanpaLabel } = isi;
+  if (game !== null && !labelSah(game)) throw new Error('Keterangan game di backup ini rusak.');
+  const data = migrasi(tanpaLabel);
   if (!Array.isArray(data.characters)) throw new Error('Bagian "characters" rusak atau tidak ada.');
   for (const k of ['objects', 'assets', 'presets']) data[k] ??= [];
   data.settings ??= {};
-  return validasi(data);
+  return { data: validasi(data), label: game && { id: game.id, nama: game.nama } };
 }
+
+export const bacaBackup = (teks) => bacaBackupBerlabel(teks).data;
 
 // ---------- Banding, gabung, ganti ----------
 function stabil(v) {
@@ -299,4 +306,7 @@ export function waktuLokal(t = new Date()) {
     + `${z < 0 ? '-' : '+'}${d2(Math.floor(Math.abs(z) / 60))}:${d2(Math.abs(z) % 60)}`;
 }
 
-export const teksBackup = (data, t = new Date()) => JSON.stringify({ ...data, exportedAt: waktuLokal(t) });
+export function teksBackup(data, t = new Date(), label = null) {
+  const { game, ...isi } = data;
+  return JSON.stringify({ ...isi, ...(label ? { game: { id: label.id, nama: label.nama } } : {}), exportedAt: waktuLokal(t) });
+}

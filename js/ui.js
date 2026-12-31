@@ -45,6 +45,11 @@ addEventListener('popstate', (e) => {
   jadwalkan();
 });
 
+// Selesai bila riwayat tombol kembali sudah cocok dengan layar yang terbuka (paling lama 1 detik).
+export async function riwayatTenang() {
+  for (let i = 0; i < 50 && (terjadwal || menungguMundur || dalam !== tumpuk.length); i++) await new Promise((ok) => setTimeout(ok, 20));
+}
+
 export function mulaiRiwayat() {
   dalam = history.state?.wb ?? 0;
   jadwalkan();

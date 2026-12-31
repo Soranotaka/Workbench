@@ -27,6 +27,8 @@ const pilih = { id: '', key: '', ekspresi: 'normal' };
 const lihat = { normal: true, garis: true, dialog: true };
 let kerja = null; // { gambar, mini, latar, titik, langkah (null = selesai), tempat, otomatis, disimpan }
 
+export const potretBelumDisimpan = () => !!kerja && !kerja.disimpan;
+
 const kanvasDari = (rgba) => {
   const k = el('canvas', { width: SISI, height: SISI });
   k.getContext('2d').putImageData(new ImageData(rgba, SISI, SISI), 0, 0);

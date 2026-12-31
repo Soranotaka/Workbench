@@ -24,6 +24,7 @@ export async function muatDraf(kunci = KUNCI) {
 }
 
 let antre = Promise.resolve();
+export const tungguDraf = () => antre;
 // baru: { idSumber: Blob }, buang: [idSumber]. Ditulis bersama drafnya, semua atau tidak sama sekali.
 // draf null = kunci dihapus.
 export function simpanDraf(draf, { baru = {}, buang = [] } = {}, kunci = KUNCI) {

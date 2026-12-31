@@ -1,11 +1,12 @@
 // Bagian Backup di tab Aset: simpan/cek/pulihkan gambar, cara teks, kembalikan.
-import { bacaBackup, banding, gabung, gantiSemua, isiSama, jumlahKartu, teksBackup } from './model.js';
+import { bacaBackupBerlabel, banding, gabung, gantiSemua, idDariNama, isiSama, jumlahKartu, teksBackup } from './model.js';
+import { aktif, bacaDaftar, gameLainPerluBackup, pemilikBackup, perluBackup } from './game.js';
+import { bukaLayarGame, pindahGame, pulihkanGameBaru } from './layar-game.js';
 import { buatPng, unduh, bacaPng, pilihGambar } from './berkas.js';
 import { store, pulihkan, ambilSebelum, simpan } from './store.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
 import { lupakanRiwayat } from './tokoh.js';
 
-const HARI = 24 * 60 * 60 * 1000;
 const ukuran = (teks) => {
   const b = new TextEncoder().encode(teks).length;
   return b < 1024 ? `${b} byte` : `${(b / 1024).toFixed(1).replace('.', ',')} KB`;
@@ -20,9 +21,8 @@ export function tampilBackup(wadah, atas) {
   const kotak = el('section', { class: 'panel bagian' });
   wadah.append(kotak);
   segarkan = () => {
-    const { lastBackupAt, changes, since } = store.meta;
-    const acuan = lastBackupAt ?? since;
-    const perlu = jumlahKartu(store.data) > 0 && (changes > 20 || (acuan !== null && Date.now() - acuan > 7 * HARI));
+    const { lastBackupAt, changes } = store.meta;
+    const perlu = perluBackup(store.data, store.meta);
     const caraTeks = el('details', { class: 'panel', open: teksTerbuka },
       el('summary', {}, 'Cara teks (cadangan)'),
       el('div', { class: 'isi-lipat' },
@@ -30,12 +30,18 @@ export function tampilBackup(wadah, atas) {
         tombol('Salin backup', salinBackup, 'lebar'),
         tombol('Tempel teks backup', bukaPulihkan, 'lebar')));
     caraTeks.addEventListener('toggle', () => { teksTerbuka = caraTeks.open; });
+    const gameLain = el('div');
     atas.replaceChildren(perlu
       ? el('p', { class: 'panel bagian ingat', role: 'status' }, 'Waktunya backup: di bagian Backup (paling bawah) tekan "Simpan backup (gambar)", lalu "Cek gambar backup".',
         tombol('Ke bagian Backup', () => kotak.scrollIntoView(), 'lebar'))
-      : '');
+      : '', gameLain);
+    gameLainPerluBackup().then((daftar) => {
+      if (!daftar.length) return;
+      gameLain.replaceChildren(el('p', { class: 'panel bagian ingat', role: 'status' }, `Game lain yang sudah waktunya backup: ${daftar.join(', ')}.`,
+        tombol('Lihat daftar game', bukaLayarGame, 'lebar')));
+    }).catch(console.warn);
     kotak.replaceChildren(
-      el('h2', {}, 'Backup'),
+      el('h2', {}, `Backup ${aktif.nama}`),
       el('p', { class: 'peringatan' }, 'Menghapus data situs di browser akan menghapus data Workbench dan save game sekaligus. Simpan backup dulu.'),
       el('p', {}, 'Backup terakhir: ', lastBackupAt
         ? tanggal(new Date(lastBackupAt))
@@ -55,9 +61,9 @@ export function tampilBackup(wadah, atas) {
 async function simpanGambar() {
   const t = new Date();
   const d2 = (n) => String(n).padStart(2, '0');
-  const nama = `workbench-backup-${t.getFullYear()}${d2(t.getMonth() + 1)}${d2(t.getDate())}-${d2(t.getHours())}${d2(t.getMinutes())}.png`;
+  const nama = `workbench-backup-${idDariNama(aktif.nama) || aktif.id}-${t.getFullYear()}${d2(t.getMonth() + 1)}${d2(t.getDate())}-${d2(t.getHours())}${d2(t.getMinutes())}.png`;
   try {
-    unduh(await buatPng(teksBackup(store.data, t)), nama);
+    unduh(await buatPng(teksBackup(store.data, t, aktif)), nama);
   } catch (e) {
     console.warn(e);
     return toast('Gagal membuat gambar backup. Pakai "Cara teks (cadangan)".', { lama: 8000 });
@@ -67,19 +73,45 @@ async function simpanGambar() {
   toast('Sekarang tekan Cek gambar backup.', { lama: 8000 });
 }
 
-// Gambar -> data sah, atau null sesudah memberi tahu alasannya. Tidak mengubah apa pun.
+// Gambar -> { data, label } sah, atau null sesudah memberi tahu alasannya. Tidak mengubah apa pun.
 async function bacaGambar(berkas) {
   try {
-    return bacaBackup(await bacaPng(berkas));
+    return bacaBackupBerlabel(await bacaPng(berkas));
   } catch (e) {
     await dialog('Gambar ditolak', el('p', { role: 'alert' }, e.message + ' Data tidak diubah.'), [{ label: 'Tutup' }]);
     return null;
   }
 }
 
+const dibuatPada = (data) => {
+  const t = new Date(data.exportedAt);
+  return Number.isNaN(t.getTime()) ? 'tanggal tidak diketahui' : tanggal(t);
+};
+
+// Backup milik game lain tidak pernah digabung ke game yang sedang dibuka.
+async function bukanGameIni({ jenis, game }, data) {
+  const rincian = el('p', {}, `Jumlah kartu: ${jumlahKartu(data)} · Dibuat: ${dibuatPada(data)}`);
+  const tetap = el('p', {}, `Yang sedang dibuka "${aktif.nama}". Tidak ada yang diubah.`);
+  if (jenis === 'lain') {
+    const ya = await dialog('Backup game lain', [
+      el('p', {}, `Gambar atau teks ini backup milik "${game.nama}".`), rincian, tetap,
+      el('p', {}, 'Sesudah pindah, pilih backup itu sekali lagi.'),
+    ], [{ label: 'Tutup' }, { label: `Pindah ke ${game.nama}`, nilai: true, kelas: 'utama' }]);
+    if (ya) await pindahGame(game.id);
+    return;
+  }
+  const ya = await dialog('Game ini belum ada di HP', [
+    el('p', {}, `Gambar atau teks ini backup milik "${game.nama}".`), rincian, tetap,
+  ], [{ label: 'Batal' }, { label: 'Pulihkan sebagai game baru', nilai: true, kelas: 'utama' }]);
+  if (ya) await pulihkanGameBaru(game, data);
+}
+
 async function cekGambar(berkas) {
-  const baru = await bacaGambar(berkas);
-  if (!baru) return;
+  const hasil = await bacaGambar(berkas);
+  if (!hasil) return;
+  const { data: baru, label } = hasil;
+  const milik = pemilikBackup(label, aktif.id, await bacaDaftar());
+  if (milik.jenis !== 'ini') return bukanGameIni(milik, baru);
   const sama = isiSama(baru, store.data);
   if (sama) {
     store.meta.lastBackupAt = Date.now();
@@ -89,10 +121,10 @@ async function cekGambar(berkas) {
     simpan();
     segarkan();
   }
-  const t = new Date(baru.exportedAt);
   await dialog('Gambar backup utuh', [
+    el('p', {}, `Game: ${aktif.nama}`),
     el('p', {}, `Jumlah kartu: ${jumlahKartu(baru)}`),
-    el('p', {}, `Dibuat: ${Number.isNaN(t.getTime()) ? 'tanggal tidak diketahui' : tanggal(t)}`),
+    el('p', {}, `Dibuat: ${dibuatPada(baru)}`),
     el('p', {}, sama
       ? 'Isinya sama dengan data sekarang. "Backup terakhir" diperbarui.'
       : `Isinya berbeda dengan data sekarang (${jumlahKartu(store.data)} kartu), jadi "Backup terakhir" tidak diubah.`),
@@ -100,8 +132,11 @@ async function cekGambar(berkas) {
 }
 
 async function pulihkanGambar(berkas) {
-  const baru = await bacaGambar(berkas);
-  if (baru) ringkasan(layar('Pulihkan'), baru);
+  const hasil = await bacaGambar(berkas);
+  if (!hasil) return;
+  const milik = pemilikBackup(hasil.label, aktif.id, await bacaDaftar());
+  if (milik.jenis !== 'ini') return bukanGameIni(milik, hasil.data);
+  ringkasan(layar('Pulihkan'), hasil.data);
 }
 
 function sudahDisalin(perubahanSaatDisalin) {
@@ -113,7 +148,7 @@ function sudahDisalin(perubahanSaatDisalin) {
 }
 
 async function salinBackup() {
-  const teks = teksBackup(store.data);
+  const teks = teksBackup(store.data, undefined, aktif);
   const n = store.meta.changes;
   const info = `${jumlahKartu(store.data)} kartu, ${ukuran(teks)}`;
   try {
@@ -146,15 +181,17 @@ export function bukaPulihkan() {
       kotak.value = `Teks diterima (${ukuran(teks)}). Tekan "Periksa".`;
     },
   });
-  halaman.isi.append(kotak, salah, tombol('Periksa', () => {
-    let baru;
+  halaman.isi.append(kotak, salah, tombol('Periksa', async () => {
+    let hasil;
     try {
-      baru = bacaBackup(tertahan ?? kotak.value);
+      hasil = bacaBackupBerlabel(tertahan ?? kotak.value);
     } catch (e) {
       salah.textContent = e.message + ' Data tidak diubah.';
       return;
     }
-    ringkasan(halaman, baru);
+    const milik = pemilikBackup(hasil.label, aktif.id, await bacaDaftar());
+    if (milik.jenis !== 'ini') return bukanGameIni(milik, hasil.data);
+    ringkasan(halaman, hasil.data);
   }, 'utama lebar'));
 }
 
