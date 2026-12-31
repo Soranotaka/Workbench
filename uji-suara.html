@@ -29,11 +29,15 @@
 
     <section class="panel bagian">
       <h2>3. Pilih berkas suara</h2>
-      <p>Pilih salah satu berkas yang baru disimpan, atau lagu di HP.</p>
-      <p class="peringatan">Kalau browser keluar sendiri atau halaman kembali kosong, itu juga hasil. Laporkan saja.</p>
-      <label class="lebar">Berkas suara
-        <input type="file" id="pilih" accept="audio/*">
+      <p>Ada tiga cara. Coba A dulu, lalu B, lalu C. Kalau daftar berkas terbuka, pilih rekaman tadi (boleh lewat Google Drive).</p>
+      <p class="peringatan">Kalau browser tertutup, buka lagi halaman ini, lanjut ke huruf berikutnya, dan catat huruf yang menutup browser.</p>
+      <label class="lebar">A
+        <input type="file" id="pilihA" accept="image/*,audio/*">
       </label>
+      <label class="lebar">B
+        <input type="file" id="pilihB">
+      </label>
+      <button class="lebar" id="pilihC">C: pemilih berkas cara baru</button>
       <audio id="putarPilih" controls hidden style="width:100%"></audio>
     </section>
 
