@@ -110,11 +110,8 @@ el('simpanWav').onclick = async () => {
   }
 };
 
-el('pilih').onclick = () => tulis('hPilih', `pemilih dibuka pukul ${jam()}, belum ada berkas`);
-el('pilih').onchange = async () => {
-  const berkas = el('pilih').files[0];
-  if (!berkas) return;
-  const info = `${berkas.name}, ${berkas.type || 'jenis tidak diketahui'}, ${ukuran(berkas.size)}`;
+async function periksa(cara, berkas) {
+  const info = `cara ${cara}: ${berkas.name}, ${berkas.type || 'jenis tidak diketahui'}, ${ukuran(berkas.size)}`;
   putar('putarPilih', berkas);
   tulis('hPilih', `terpilih, ${info}, membaca…`);
   try {
@@ -122,5 +119,25 @@ el('pilih').onchange = async () => {
     tulis('hPilih', `berhasil, ${info}, ${suara.duration.toFixed(1)} detik`);
   } catch (e) {
     tulis('hPilih', `terpilih tetapi tidak terbaca, ${info}, ${pesan(e)}`);
+  }
+}
+
+for (const cara of ['A', 'B']) {
+  const masukan = el(`pilih${cara}`);
+  masukan.onclick = () => tulis('hPilih', `cara ${cara} dibuka pukul ${jam()}, belum ada berkas`);
+  masukan.onchange = () => { if (masukan.files[0]) periksa(cara, masukan.files[0]); };
+}
+
+if (!window.showOpenFilePicker) {
+  el('pilihC').disabled = true;
+  el('pilihC').textContent = 'C: tidak tersedia di browser ini';
+}
+el('pilihC').onclick = async () => {
+  tulis('hPilih', `cara C dibuka pukul ${jam()}, belum ada berkas`);
+  try {
+    const [pegangan] = await window.showOpenFilePicker();
+    await periksa('C', await pegangan.getFile());
+  } catch (e) {
+    tulis('hPilih', `cara C batal atau gagal, ${pesan(e)}`);
   }
 };
