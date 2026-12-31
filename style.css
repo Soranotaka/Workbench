@@ -142,6 +142,7 @@ h3 { font-size: 16px; margin: 12px 0 4px; }
 .ketuk canvas { display: block; width: 100%; image-rendering: pixelated; }
 
 /* Suara */
+input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--aksen); }
 a.tombol {
   display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px;
   color: var(--teks); text-decoration: none; border: 1px solid var(--garis); border-radius: 8px; background: var(--latar);

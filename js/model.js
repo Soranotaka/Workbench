@@ -167,6 +167,10 @@ function periksaSuara(data) {
       if (!objekBiasa(x) || typeof x.id !== 'string' || !POLA_ID.test(x.id)) throw new Error(`${nama} ke-${i + 1} rusak.`);
       if (ids.has(x.id)) throw new Error(`${nama} "${x.id}" ganda.`);
       ids.add(x.id);
+      if (x.resep !== undefined && x.resep !== null && !(objekBiasa(x.resep) && typeof x.resep.macam === 'string'
+        && Object.entries(x.resep).every(([k, v]) => k === 'macam' || Number.isFinite(v)))) {
+        throw new Error(`${nama} "${x.id}": resep bunyinya rusak.`);
+      }
       for (const [k, pilihan] of kolom) {
         const v = x[k];
         if (v === undefined || v === null) continue;
