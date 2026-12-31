@@ -1,4 +1,4 @@
-// Navigasi empat tab, game yang dibuka, dan awal aplikasi.
+// Navigasi lima tab, game yang dibuka, dan awal aplikasi.
 import { store, muat, padaMuatUlang, segarkanBilaBerubah } from './store.js';
 import { el, toast, tutupSemua, mulaiRiwayat } from './ui.js';
 import { tampilTokoh, lupakanRiwayat } from './tokoh.js';
@@ -6,10 +6,11 @@ import { tampilPrompt } from './tab-prompt.js';
 import { tampilSusun } from './tab-susun.js';
 import { aturPenyegar } from './backup.js';
 import { tampilAset, aturKePrompt } from './tab-aset.js';
+import { tampilSuara } from './tab-suara.js';
 import { bukaGame, periksaGame } from './game.js';
 import { KUNCI_GAME, kepalaGame, segarkanKepala } from './layar-game.js';
 
-const TAB = [['aset', 'Aset'], ['tokoh', 'Tokoh'], ['prompt', 'Prompt'], ['susun', 'Susun']];
+const TAB = [['aset', 'Aset'], ['tokoh', 'Tokoh'], ['prompt', 'Prompt'], ['susun', 'Susun'], ['suara', 'Suara']];
 const utama = document.getElementById('utama');
 const nav = document.getElementById('nav');
 
@@ -21,6 +22,7 @@ const HALAMAN = {
   tokoh: tampilTokoh,
   prompt: tampilPrompt,
   susun: tampilSusun,
+  suara: tampilSuara,
 };
 
 function tampil() {

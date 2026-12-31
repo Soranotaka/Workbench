@@ -2,7 +2,7 @@
 HIDUP JOKOWI
 
 
-Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyusun lembar jalan dan potret (WB-3a, WB-3b), daftar aset (WB-4), dan lembar tempur (WB-5).
+Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyusun lembar jalan dan potret (WB-3a, WB-3b), daftar aset (WB-4), lembar tempur (WB-5), dan daftar suara (WB-7a).
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
@@ -11,7 +11,7 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 ## Game
 - Satu Workbench berisi banyak game. Nama game yang dibuka ada di atas semua tab; tombol "Ganti" membuka daftar game.
 - Data lama menjadi milik "Menara Aeterna" (id `menara_aeterna`) dan tetap di tempatnya. Game ini bisa diganti nama, tidak bisa dihapus.
-- Game baru hanya menyalin preset dari game lain.
+- Game baru hanya menyalin preset dan batas suara dari game lain.
 - Backup dibuat per game. Nama game ada di nama berkas dan di dalam backup, jadi tidak bisa digabung ke game yang salah. Backup lama tanpa keterangan game dianggap milik Menara Aeterna.
 
 ## Data
@@ -47,6 +47,13 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - Kolom opsional pada penampilan (ikut backup): `portraitNormal` = `{ w, h, scale, x, y, points }` dan `skinNo`. Disimpan saat `normal` disimpan.
 - Gambar `normal` terakhir untuk pembanding ada di basis data game, kunci `potret:<id>:<penampilan>`, tidak ikut backup.
 
+## Suara
+- Tab Suara, bagian Daftar: kebutuhan suara per game. Berkas suara tidak dipilih dan tidak disimpan di alat.
+- Masuk data utama game, jadi ikut backup: `sounds`, `soundTypes` (jenis pencarian tambahan), `soundLimits` (batas per jenis). Semuanya boleh tidak ada.
+- "Tempel daftar": satu baris `kode, nama, jenis` (pemisah tab, `|`, `;`, atau koma). Baris yang tidak terbaca ditampilkan, tidak ditebak.
+- "Salin kredit": suara berstatus "Sudah ada bahan" atau "Selesai", ditambah semua CC-BY.
+- "Cari di web" hanya membuka halaman pencarian Freesound (disaring CC0), OpenGameArt, dan Openverse. Format alamatnya ada di `alamatCari` (`js/suara.js`).
+
 ## Uji suara
 `uji-suara.html` (+ `js/uji-suara.js`): halaman percobaan sebelum alat suara (rekam, simpan, pilih berkas suara). Tidak menyimpan data. Boleh dihapus setelah WB-7.
 
@@ -60,6 +67,7 @@ HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, ga
 `js/format.js` (aturan lembar tempur), `js/tempur.js` (potong kisi, skala, letak), `js/tab-tempur.js`, `js/alat-susun.js` (bagian layar bersama),
 `js/potret.js` (penempatan dan pemeriksaan potret), `js/tab-potret.js`,
 `js/aset.js` (urutan dan hitungan aset), `js/tab-aset.js`,
+`js/suara.js` (daftar suara, tempelan, kredit, alamat pencarian), `js/tab-suara.js`,
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.
 
 ## Uji

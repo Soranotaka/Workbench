@@ -1,7 +1,8 @@
 // Banyak game dalam satu Workbench: daftar game, game yang sedang dibuka, dan pemilik backup. Tanpa DOM.
 // Daftar game disimpan di "wb_main" kunci "daftar_game": [{ id, nama }]. Menulisnya tidak menaikkan "rev".
 import * as db from './db.js';
-import { POLA_ID, dataKosong, idDariNama, jumlahKartu, migrasi, salin } from './model.js';
+import { POLA_ID, dataKosong, idDariNama, jumlahKartu, jumlahSuara, migrasi, salin } from './model.js';
+import { batasSuara } from './suara.js';
 
 export const UTAMA = Object.freeze({ id: 'menara_aeterna', nama: 'Menara Aeterna' });
 export const PANJANG_NAMA = 40;
@@ -62,8 +63,11 @@ export function idGameBaru(nama, daftar) {
   return id;
 }
 
-// Game baru hanya membawa preset dari game asal.
-export const presetSaja = (data) => ({ ...dataKosong(), presets: salin(data.presets ?? []) });
+// Game baru hanya membawa preset dan batas suara dari game asal.
+export function presetSaja(data, idAsal) {
+  const batas = batasSuara(data, idAsal);
+  return { ...dataKosong(), presets: salin(data.presets ?? []), ...(batas ? { soundLimits: salin(batas) } : {}) };
+}
 
 // id diisi hanya saat memulihkan backup sebagai game baru.
 export async function buatGame(nama, data, { id, since = null } = {}) {
@@ -98,7 +102,7 @@ export async function hapusGame(id) {
 
 export function perluBackup(data, meta, kini = Date.now()) {
   const acuan = meta.lastBackupAt ?? meta.since;
-  return jumlahKartu(data) > 0 && (meta.changes > 20 || (acuan !== null && kini - acuan > 7 * HARI));
+  return jumlahKartu(data) + jumlahSuara(data) > 0 && (meta.changes > 20 || (acuan !== null && kini - acuan > 7 * HARI));
 }
 
 // Nama game selain yang sedang dibuka yang sudah waktunya backup.
