@@ -6,7 +6,8 @@
 //   frame:  { id, s (id sumber), x0, x1, y0, y1, ukur, tanah (y garis tanah baris sumber), balik, udara, dx, dy }
 import { FORMAT, KAKI, JURUS_MAKS, TINGGI_BAWAAN } from './format.js';
 import { AMBANG, potongan, bagiKolom, bagiBaris, garisPotong, geserKeKosong, ukurPose, tengahDaftar, gambarSel } from './sprite.js';
-import { daftarJurus, selMonster } from './prompt.js';
+import { daftarJurus, monsterBos } from './prompt.js';
+import { BAWAAN_ATURAN, formatGame } from './aturan.js';
 
 const PITA_PENDEK = 0.15; // tubuh tumbang jauh lebih pendek daripada berdiri, tetapi tetap satu baris
 const POSE_KECIL = 0.02;
@@ -15,14 +16,15 @@ export const daftarMonster = (data) => data.objects.filter((o) => o.type === 'mo
 export const daftarPemilik = (data, jenis) => (FORMAT[jenis].pemilik === 'tokoh' ? data.characters : daftarMonster(data));
 export const barisMaks = (jenis) => FORMAT[jenis].baris?.length ?? JURUS_MAKS;
 
-export function drafTempurBaru(jenis, kartu, appearance, tinggiTokoh) {
-  const f = FORMAT[jenis];
-  const sel = f.sel.includes(selMonster(kartu)) ? selMonster(kartu) : f.sel[0];
+// tinggiTokoh: tinggi tubuh pada sel 128, dari preset.
+export function drafTempurBaru(jenis, kartu, appearance, tinggiTokoh, aturan = BAWAAN_ATURAN) {
+  const f = formatGame(aturan, jenis);
+  const sel = f.sel.length > 1 && monsterBos(kartu) ? f.sel[1] : f.sel[0];
   const jurus = f.pemilik === 'monster' ? daftarJurus(kartu).length : 0;
   return {
     jenis, id: kartu.id, appearance, sel,
     n: f.baris?.length ?? Math.min(JURUS_MAKS, Math.max(1, jurus)),
-    baris: 0, tinggi: (f.pemilik === 'tokoh' && tinggiTokoh) || Math.round(sel * TINGGI_BAWAAN), tajam: false, bersihkan: true,
+    baris: 0, tinggi: f.pemilik === 'tokoh' && tinggiTokoh ? Math.round((tinggiTokoh * sel) / 128) : Math.round(sel * TINGGI_BAWAAN), tajam: false, bersihkan: true,
     sumber: [], frame: Array.from({ length: barisMaks(jenis) }, () => []), titik: {},
   };
 }
@@ -32,11 +34,11 @@ export const namaBaris = (jenis, b, kartu) => FORMAT[jenis].baris?.[b].nama
 export const namaPose = (jenis, b, k) => FORMAT[jenis].baris?.[b].pose?.[k] ?? (k + 1 === FORMAT[jenis].serang && punyaTitik(jenis, b) ? 'Kena' : '');
 export const punyaTitik = (jenis, b) => FORMAT[jenis].barisSerang?.includes(b) ?? true;
 
-// ID monster di nama berkas selalu berawalan mon_. Nomor skin hanya untuk tokoh.
-export function namaTempur(jenis, id, skin) {
+// ID monster di nama berkas selalu berawalan mon_ (atau awalan game ini). Nomor skin hanya untuk tokoh.
+export function namaTempur(jenis, id, skin, awalan = BAWAAN_ATURAN.awalan) {
   const f = FORMAT[jenis];
-  const pakai = f.pemilik === 'tokoh' ? `${id}${skin ? `_s${skin}` : ''}` : id.startsWith('mon_') ? id : `mon_${id}`;
-  return f.berkas.replace('{id}', pakai);
+  if (f.pemilik === 'tokoh') return f.berkas.replace('char_', awalan.tokoh).replace('{id}', `${id}${skin ? `_s${skin}` : ''}`);
+  return f.berkas.replace('{id}', id.startsWith(awalan.monster) ? id : `${awalan.monster}${id}`);
 }
 
 // ---------- Memotong ----------

@@ -122,8 +122,8 @@ test('jalan: dua langkah, kaki, arah, bawaan 6/4', () => {
   assert.deepEqual(daftarArah(true), ['kanan', 'bawah', 'atas']);
   assert.equal(buat(d, 'jalan4', { arah: 'kiri', cermin: true }).aset.variant, 'kanan');
   assert.equal(buat(d, 'jalan4', { arah: 'kiri', cermin: false }).aset.variant, 'kiri');
-  assert.equal(walkBawaan('sora'), 'jalan6');
-  assert.equal(walkBawaan('rekaan'), 'jalan4');
+  assert.equal(walkBawaan({ id: 'rekaan', walkFrames: 6 }), 'jalan6');
+  assert.equal(walkBawaan({ id: 'rekaan' }), 'jalan4');
 });
 
 test('pose tempur melampirkan pose yang sudah disetujui', () => {

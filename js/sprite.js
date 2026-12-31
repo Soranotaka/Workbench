@@ -411,4 +411,4 @@ export function buatLembar(isi, n, bentukGame = false) {
   return { rgba, w, h };
 }
 
-export const namaLembar = (id, n, bentukGame = false) => (n === 4 && bentukGame ? `char_${id}.png` : `char_${id}_jalan${n}.png`);
+export const namaLembar = (id, n, bentukGame = false, awalan = 'char_') => (n === 4 && bentukGame ? `${awalan}${id}.png` : `${awalan}${id}_jalan${n}.png`);

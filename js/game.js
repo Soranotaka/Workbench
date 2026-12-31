@@ -63,10 +63,14 @@ export function idGameBaru(nama, daftar) {
   return id;
 }
 
-// Game baru hanya membawa preset dan batas suara dari game asal.
+// Game baru hanya membawa preset, batas suara, dan aturan dari game asal.
 export function presetSaja(data, idAsal) {
   const batas = batasSuara(data, idAsal);
-  return { ...dataKosong(), presets: salin(data.presets ?? []), ...(batas ? { soundLimits: salin(batas) } : {}) };
+  const aturan = data.settings?.aturan;
+  return {
+    ...dataKosong(), presets: salin(data.presets ?? []), ...(batas ? { soundLimits: salin(batas) } : {}),
+    ...(aturan ? { settings: { aturan: salin(aturan) } } : {}),
+  };
 }
 
 // id diisi hanya saat memulihkan backup sebagai game baru.

@@ -10,11 +10,14 @@ import { tungguSusun } from './tab-susun.js';
 import { tungguTempur } from './tab-tempur.js';
 import { potretBelumDisimpan } from './tab-potret.js';
 import { el, tombol, layar, dialog, toast, tutupSemua, riwayatTenang } from './ui.js';
+import { bukaAturan } from './layar-aturan.js';
 
 export const KUNCI_GAME = 'wb_game';
 const tanggal = (t) => new Date(t).toLocaleDateString('id-ID', { dateStyle: 'medium' });
 
 const judul = el('strong');
+let segarkanTab = () => {};
+export const aturPenyegarAturan = (f) => { segarkanTab = f; };
 export function segarkanKepala() { judul.textContent = aktif.nama; }
 const kepala = el('div', { class: 'kepala-game panel' }, judul, tombol('Ganti', () => bukaLayarGame()));
 export function kepalaGame() {
@@ -77,7 +80,9 @@ export function bukaLayarGame() {
         data ? el('p', {}, `${ringkasIsi(data)} · Backup terakhir: ${meta.lastBackupAt ? tanggal(meta.lastBackupAt) : 'belum pernah'}`)
           : el('p', { class: 'bahaya' }, 'Isi game ini tidak bisa dibaca.'),
         data && perluBackup(data, meta) ? el('p', { class: 'peringatan' }, 'Waktunya backup.') : '',
-        g.id === aktif.id ? '' : tombol('Buka', () => pindahGame(g.id), 'utama lebar'),
+        g.id === aktif.id
+          ? tombol('Aturan game', () => bukaAturan(() => { segarkanTab(); }), 'lebar')
+          : tombol('Buka', () => pindahGame(g.id), 'utama lebar'),
         el('div', { class: 'aksi' },
           tombol('Ganti nama', () => ubahNama(g, daftar)),
           g.id === UTAMA.id ? '' : tombol('Hapus', () => hapus(g, data), 'merah')))),
@@ -114,7 +119,7 @@ export function bukaLayarGame() {
     const ya = await dialog('Game baru', [
       el('label', {}, 'Nama game', kotak),
       el('label', {}, 'Salin preset dari', asal),
-      el('p', { class: 'ket' }, 'Hanya preset dan batas suara yang disalin. Tokoh, objek, aset, dan daftar suara mulai kosong.'),
+      el('p', { class: 'ket' }, 'Hanya preset, batas suara, dan aturan game yang disalin. Tokoh, objek, aset, dan daftar suara mulai kosong.'),
       salah,
     ], [{ label: 'Batal' }, {
       label: 'Buat', nilai: true, kelas: 'utama',

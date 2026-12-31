@@ -2,6 +2,7 @@
 // Tanpa DOM supaya bisa diuji di Node. Skema data.assets tidak berubah.
 import { JENIS_ASET, kosong } from './model.js';
 import { EKSPRESI, ARAH, POSE, WALK, TERKUNCI, idAset, cariKartuPrompt, walkBawaan } from './prompt.js';
+import { BAWAAN_ATURAN, aturanGame } from './aturan.js';
 
 export const NAMA_STATUS = {
   belum_dibuat: 'Belum dibuat', prompt_siap: 'Prompt siap', menunggu_persetujuan: 'Menunggu persetujuan',
@@ -18,14 +19,14 @@ const DIKERJAKAN = ['belum_dibuat', 'prompt_siap', 'perlu_revisi'];
 export const perluDibuat = (a) => a.need === 'diperlukan' && DIKERJAKAN.includes(statusAset(a));
 const tersisa = (a) => a.need === 'diperlukan' && !selesai(a);
 
-// Kode pekerjaan di awal catatan: PT-A01 sampai PT-D27.
-const POLA_KODE = /^\s*PT-([A-D])(\d+)/i;
-export function bacaKode(catatan) {
+// Kode pekerjaan di awal catatan, bawaannya PT-A01 sampai PT-D27. Awalan dan huruf terakhir diatur per game.
+export function bacaKode(catatan, atur = BAWAAN_ATURAN.kode) {
   const teks = String(catatan ?? '');
-  const m = teks.match(POLA_KODE);
+  const awalan = atur.awalan.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = teks.match(new RegExp(`^\\s*${awalan}([A-${atur.akhir}])(\\d+)`, 'i'));
   if (!m) return { kode: '', huruf: '', nomor: 0, sisa: teks.trim() };
   const huruf = m[1].toUpperCase();
-  return { kode: `PT-${huruf}${m[2]}`, huruf, nomor: Number(m[2]), sisa: teks.slice(m[0].length).replace(/^[\s:;.,|·–—-]+/, '').trim() };
+  return { kode: `${atur.awalan}${huruf}${m[2]}`, huruf, nomor: Number(m[2]), sisa: teks.slice(m[0].length).replace(/^[\s:;.,|·–—-]+/, '').trim() };
 }
 
 const petaPemilik = (data) => new Map([
@@ -33,21 +34,23 @@ const petaPemilik = (data) => new Map([
   ...data.objects.map((o) => [o.id, { kartu: o, objek: true }]),
 ]);
 
-const URUT_KELOMPOK = ['protagonis', 'companion', 'npc_bernama', 'npc_pengisi'];
 // Aset beserta keterangan pemiliknya. Pemilik yang sudah tidak ada tetap tampil memakai ID-nya.
 export function rincian(data) {
   const peta = petaPemilik(data);
+  const atur = aturanGame(data);
+  // Urutan kelompok game ini; "dunia nyata" selalu paling belakang bersama objek.
+  const urutan = atur.kelompok.map((k) => k[0]).filter((k) => k !== 'dunia_nyata');
   return data.assets.map((aset) => {
     const { kartu, objek } = peta.get(aset.ownerId) ?? { kartu: {}, objek: false };
-    const k = URUT_KELOMPOK.indexOf(kartu.group);
+    const k = urutan.indexOf(kartu.group);
     return {
       aset,
       nama: kartu.displayName || kartu.name || aset.ownerId,
       namaLain: kartu.name ?? '',
       penampilan: (kartu.appearances ?? []).find((p) => p.key === aset.appearance)?.name ?? '',
       zona: (objek ? kartu.zone : kartu.debutZone) ?? null,
-      kelompok: objek || k < 0 ? URUT_KELOMPOK.length : k,
-      ...bacaKode(aset.notes),
+      kelompok: objek || k < 0 ? urutan.length : k,
+      ...bacaKode(aset.notes, atur.kode),
     };
   });
 }
@@ -66,6 +69,8 @@ export function berikutnya(data) {
   });
 }
 
+export const namaZona = (atur) => (z) => (z === null ? `Tanpa ${atur.zona.nama.toLowerCase()}` : `${atur.zona.nama} ${z}`);
+
 // Yang belum selesai, per zona, jenis, dan huruf kode. Tiap daftar: [[label, jumlah]].
 export function hitungSisa(data) {
   const semua = rincian(data).filter((r) => tersisa(r.aset));
@@ -77,7 +82,7 @@ export function hitungSisa(data) {
   const akhirKosong = (a, b) => (!a !== !b ? (a ? -1 : 1) : banding(a, b));
   return {
     total: semua.length,
-    zona: hitung((r) => r.zona, bandingZona, (z) => (z === null ? 'Tanpa zona' : `Zona ${z}`)),
+    zona: hitung((r) => r.zona, bandingZona, namaZona(aturanGame(data))),
     jenis: hitung((r) => r.aset.kind ?? '', (a, b) => JENIS_ASET.indexOf(a) - JENIS_ASET.indexOf(b), (k) => NAMA_JENIS[k] ?? 'Tanpa jenis'),
     huruf: hitung((r) => r.huruf, akhirKosong, (h) => (h ? `Kode ${h}` : 'Tanpa kode')),
   };
@@ -166,7 +171,7 @@ export function pilihanPrompt(data, aset, jalan = {}) {
     hasil.preset = 'potret';
     if (Object.hasOwn(EKSPRESI, variant)) hasil.ekspresi = variant;
   } else if (kind === 'walk') {
-    hasil.preset = WALK.includes(variant) ? variant : jalan[aset.ownerId] ?? walkBawaan(aset.ownerId);
+    hasil.preset = WALK.includes(variant) ? variant : jalan[aset.ownerId] ?? walkBawaan(kartu);
     arah();
   } else if (kind === 'idle') {
     hasil.preset = 'diam';

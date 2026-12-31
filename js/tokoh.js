@@ -1,6 +1,6 @@
 // Tab Tokoh: daftar, halaman kartu, batalkan, hapus, ganti ID.
 import {
-  KELOMPOK, JENIS_OBJEK, IDENTITAS, CIRI, PENAMPILAN, OBJEK, MONSTER, POLA_ID, kosong, salin, idDariNama, idTerpakai,
+  JENIS_OBJEK, IDENTITAS, CIRI, PENAMPILAN, OBJEK, MONSTER, POLA_ID, kosong, salin, idDariNama, idTerpakai,
   tokohBaru, objekBaru, penampilanBaru, kunciPenampilanBaru, hitungKosong, gantiId,
 } from './model.js';
 import { store, ubah, simpan, catatPerubahan, padaStatus } from './store.js';
@@ -8,6 +8,7 @@ import { el, tombol, layar, dialog, toast } from './ui.js';
 import { bukaTempelCatatan, bukaTempelEkspresi } from './tempel.js';
 import { EKSPRESI } from './prompt.js';
 import { pindahDrafTempur } from './draf.js';
+import { aturanGame, kelompokGame } from './aturan.js';
 
 const saring = { jenis: 'tokoh', cari: '', kelompok: '', zona: '', guild: '', belum: false };
 const riwayat = new Map(); // id kartu -> daftar fungsi pembatal
@@ -60,14 +61,16 @@ export function tampilTokoh(wadah) {
   function isiSaringan() {
     const objek = saring.jenis === 'objek';
     const semua = daftarDari(objek);
-    const zona = unik(semua.map((k) => (objek ? k.zone : k.debutZone))).map((z) => [String(z), 'Zona ' + z]);
+    const atur = aturanGame(store.data);
+    const zona = unik(semua.map((k) => (objek ? k.zone : k.debutZone))).map((z) => [String(z), `${atur.zona.nama} ${z}`]);
     const guild = unik(semua.map((k) => k.guild)).map((g) => [g, g]);
-    if (!zona.some(([z]) => z === saring.zona)) saring.zona = '';
-    if (!guild.some(([g]) => g === saring.guild)) saring.guild = '';
+    if (!atur.zona.tampil || !zona.some(([z]) => z === saring.zona)) saring.zona = '';
+    if (!atur.guild.tampil || !guild.some(([g]) => g === saring.guild)) saring.guild = '';
+    if (!objek && !Object.hasOwn(kelompokGame(store.data), saring.kelompok)) saring.kelompok = '';
     saringan.replaceChildren(
-      pilihan(objek ? 'Jenis' : 'Kelompok', 'kelompok', Object.entries(objek ? JENIS_OBJEK : KELOMPOK)),
-      pilihan('Zona', 'zona', zona),
-      objek ? '' : pilihan('Guild', 'guild', guild),
+      pilihan(objek ? 'Jenis' : 'Kelompok', 'kelompok', Object.entries(objek ? JENIS_OBJEK : kelompokGame(store.data))),
+      atur.zona.tampil ? pilihan(atur.zona.nama, 'zona', zona) : '',
+      objek || !atur.guild.tampil ? '' : pilihan(atur.guild.nama, 'guild', guild),
       el('label', { class: 'centang' },
         el('input', { type: 'checkbox', checked: saring.belum, onchange: (e) => { saring.belum = e.target.checked; isiDaftar(); } }),
         'Belum lengkap'),
@@ -77,26 +80,28 @@ export function tampilTokoh(wadah) {
   function isiDaftar() {
     const objek = saring.jenis === 'objek';
     const q = saring.cari.trim().toLowerCase();
+    const atur = aturanGame(store.data);
+    const kelompok = kelompokGame(store.data);
     const cocok = daftarDari(objek).filter((k) => {
       if (q && ![k.id, k.name, k.displayName, k.guild].some((v) => String(v ?? '').toLowerCase().includes(q))) return false;
       if (saring.kelompok && (objek ? k.type : k.group) !== saring.kelompok) return false;
       if (saring.zona && String((objek ? k.zone : k.debutZone) ?? '') !== saring.zona) return false;
       if (!objek && saring.guild && k.guild !== saring.guild) return false;
-      return !saring.belum || hitungKosong(k, objek) > 0;
+      return !saring.belum || hitungKosong(k, objek, atur) > 0;
     });
     const nomor = (k) => (objek ? Infinity : k.castNo ?? Infinity);
     cocok.sort((a, b) => (nomor(a) === nomor(b) ? namaKartu(a, objek).localeCompare(namaKartu(b, objek), 'id') : nomor(a) - nomor(b)));
     hasil.replaceChildren(
       el('p', { class: 'ket' }, `${cocok.length} dari ${daftarDari(objek).length} kartu`),
       ...cocok.map((k) => {
-        const n = hitungKosong(k, objek);
+        const n = hitungKosong(k, objek, atur);
         const zona = objek ? k.zone : k.debutZone;
         return el('button', { type: 'button', class: 'kartu panel', onclick: () => bukaKartu(k.id, objek) },
           el('strong', {}, namaKartu(k, objek)),
           el('span', { class: 'ket' }, 'ID: ' + k.id),
-          el('span', {}, atau((objek ? JENIS_OBJEK : KELOMPOK)[objek ? k.type : k.group]), ' · ',
-            kosong(zona) ? el('span', { class: 'redup' }, 'Zona belum diisi') : 'Zona ' + zona,
-            objek ? '' : [' · ', kosong(k.guild) ? el('span', { class: 'redup' }, 'Guild belum diisi') : k.guild]),
+          el('span', {}, atau((objek ? JENIS_OBJEK : kelompok)[objek ? k.type : k.group]),
+            !atur.zona.tampil ? '' : [' · ', kosong(zona) ? el('span', { class: 'redup' }, `${atur.zona.nama} belum diisi`) : `${atur.zona.nama} ${zona}`],
+            objek || !atur.guild.tampil ? '' : [' · ', kosong(k.guild) ? el('span', { class: 'redup' }, `${atur.guild.nama} belum diisi`) : k.guild]),
           el('span', { class: n ? 'ket' : 'ket hijau' }, n ? `${n} kolom belum diisi` : 'Lengkap'));
       }),
     );
@@ -123,7 +128,7 @@ export function tampilTokoh(wadah) {
     el('h1', {}, 'Tokoh'),
     tabJenis,
     el('input', {
-      type: 'search', placeholder: 'Cari nama, ID, atau guild', 'aria-label': 'Cari', value: saring.cari,
+      type: 'search', placeholder: `Cari nama, ID, atau ${aturanGame(store.data).guild.nama.toLowerCase()}`, 'aria-label': 'Cari', value: saring.cari,
       oninput: (e) => { saring.cari = e.target.value; isiDaftar(); },
     }),
     saringan,
@@ -201,11 +206,14 @@ export function bukaKartu(idAwal, objek = false, sesudah) {
     const salah = el('span', { class: 'ket bahaya' });
     let masukan;
     if (tipe === 'kelompok' || tipe === 'jenis') {
-      const opsi = Object.entries(tipe === 'jenis' ? JENIS_OBJEK : KELOMPOK);
+      const opsi = Object.entries(tipe === 'jenis' ? JENIS_OBJEK : kelompokGame(store.data));
       masukan = el('select', { value: nilai, onchange: (e) => saatUbah(e.target.value) },
         el('option', { value: '' }, 'Belum diisi'), opsi.map(([v, t]) => el('option', { value: v }, t)));
       // Jenis objek menentukan kolom yang tampil.
       if (tipe === 'jenis') masukan.addEventListener('change', () => { tercatat = false; gambar(); });
+    } else if (tipe === 'frame') {
+      masukan = el('select', { value: String(nilai), onchange: (e) => saatUbah(e.target.value ? Number(e.target.value) : null) },
+        [['', 'Belum diisi (pakai 4)'], ['4', '4 frame'], ['6', '6 frame']].map(([v, t]) => el('option', { value: v }, t)));
     } else {
       masukan = el(tipe === 'panjang' ? 'textarea' : 'input', {
         value: String(nilai), placeholder: 'Belum diisi', autocomplete: 'off', rows: tipe === 'panjang' ? 2 : false,
@@ -243,7 +251,9 @@ export function bukaKartu(idAwal, objek = false, sesudah) {
       k.appearances.splice(i + arah, 0, x);
     });
     return lipat('p:' + kunci, `${p.name || 'Tanpa nama'} (${kunci})`,
-      PENAMPILAN.map(([k, label, tipe]) => kolom(label, tipe, (c) => milik(c)[k], (c, v) => { milik(c)[k] = v; })),
+      PENAMPILAN.filter(([k]) => k !== 'fromZone' || aturanGame(store.data).zona.tampil).map(([k, label, tipe]) => kolom(
+        k === 'fromZone' ? `Mulai ${aturanGame(store.data).zona.nama.toLowerCase()}` : label, tipe,
+        (c) => milik(c)[k], (c, v) => { milik(c)[k] = v; })),
       el('div', { class: 'aksi' },
         el('button', { type: 'button', disabled: i === 0, onclick: () => geser(-1) }, '▲ Naik'),
         el('button', { type: 'button', disabled: i === jumlah - 1, onclick: () => geser(1) }, '▼ Turun'),
@@ -348,7 +358,13 @@ export function bukaKartu(idAwal, objek = false, sesudah) {
     if (!kartu) return halaman.tutup();
     const gulir = halaman.isi.scrollTop;
     halaman.judul.textContent = namaKartu(kartu, objek);
-    const sederhana = ([k, label, tipe], bawahan) => kolom(label, tipe,
+    const atur = aturanGame(store.data);
+    // Nama kolom zona dan guild mengikuti aturan game; yang disembunyikan tidak tampil (isinya tetap tersimpan).
+    const namaKolom = {
+      zone: atur.zona.nama, debutZone: `${atur.zona.nama} debut`, fromZone: `Mulai ${atur.zona.nama.toLowerCase()}`, guild: atur.guild.nama,
+    };
+    const tampak = ([k]) => !(['zone', 'debutZone', 'fromZone'].includes(k) && !atur.zona.tampil) && !(k === 'guild' && !atur.guild.tampil);
+    const sederhana = ([k, label, tipe], bawahan) => kolom(namaKolom[k] ?? label, tipe,
       (c) => (bawahan ? c[bawahan]?.[k] : c[k]),
       (c, v) => { if (bawahan) (c[bawahan] ??= {})[k] = v; else c[k] = v; },
       k === 'marks' ? 'Senyum dan raut wajah jangan dicatat di sini.' : '');
@@ -356,9 +372,9 @@ export function bukaKartu(idAwal, objek = false, sesudah) {
     halaman.isi.replaceChildren(
       el('p', { class: 'ket' }, 'ID: ' + id),
       tombolBatal,
-      ...(objek ? [lipat('objek', 'Objek', [...OBJEK, ...(kartu.type === 'monster' ? MONSTER : [])].map((k) => sederhana(k)))] : [
+      ...(objek ? [lipat('objek', 'Objek', [...OBJEK.filter(tampak), ...(kartu.type === 'monster' ? MONSTER : [])].map((k) => sederhana(k)))] : [
         tombol('📋 Tempel catatan', () => bukaTempelCatatan(id, gambar), 'utama lebar'),
-        lipat('identitas', 'Identitas', IDENTITAS.map((k) => sederhana(k))),
+        lipat('identitas', 'Identitas', IDENTITAS.filter(tampak).map((k) => sederhana(k)), sederhana(['walkFrames', 'Frame jalan', 'frame'])),
         lipat('ciri', 'Ciri tetap', CIRI.map((k) => sederhana(k, 'traits'))),
         lipat('penampilan', 'Penampilan',
           tampil.map((p, i) => bagianPenampilan(p, i, tampil.length)),

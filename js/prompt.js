@@ -3,6 +3,7 @@
 // Kolom "notes" tidak pernah dibaca. Kolom kosong tidak pernah diisi karangan.
 import { kosong, idDariNama } from './model.js';
 import { cariPreset } from './preset.js';
+import { BAWAAN_ATURAN, aturanGame } from './aturan.js';
 
 export const EKSPRESI = {
   normal: 'mulut tertutup lurus, alis rileks, mata tenang',
@@ -58,11 +59,12 @@ export const POSE = [
 const semuaPose = POSE.flatMap(([, isi]) => isi);
 
 export const WALK = ['jalan6', 'jalan4'];
-export const walkBawaan = (id) => (id === 'sora' ? 'jalan6' : 'jalan4');
+export const walkBawaan = (kartu) => (kartu?.walkFrames === 6 ? 'jalan6' : 'jalan4'); // kolom "Frame jalan" di kartu
 
 const teks = (v) => (kosong(v) ? '' : (Array.isArray(v) ? v.join('\n') : String(v)).trim());
 export const daftarJurus = (kartu) => teks(kartu.skills).split('\n').map((s) => s.trim()).filter(Boolean);
-export const selMonster = (kartu) => (/\bbos\b|\bboss\b/i.test(teks(kartu.role)) ? 128 : 96);
+export const monsterBos = (kartu) => /\bbos\b|\bboss\b/i.test(teks(kartu.role));
+export const selMonster = (kartu, sel = BAWAAN_ATURAN.sel) => (monsterBos(kartu) ? sel.monsterBos : sel.monster);
 
 export function cariKartuPrompt(data, id) {
   const c = data.characters.find((x) => x.id === id);
@@ -127,7 +129,15 @@ export function susunPrompt(data, opsi) {
   const tampil = objek ? null : cariPenampilan(kartu, opsi.appearance);
   if (!objek && !tampil) kurang.push('Penampilan');
   const p = tampil ?? {};
-  const sel = jenis === 'bos_tempur' || jenis === 'bos_jurus' ? 256 : selMonster(kartu);
+  const atur = aturanGame(data);
+  const sel = jenis === 'bos_tempur' || jenis === 'bos_jurus' ? atur.sel.bos : selMonster(kartu, atur.sel);
+  // Preset pose tempur menyebut sel 128; bila sel tokoh game ini lain, angkanya disesuaikan.
+  const sesuaiSel = (t) => {
+    const s = atur.sel.tokoh;
+    if (jenis !== 'tempur' || s === 128) return t;
+    return t.replace(/setara\s+(\d+)\s*px pada sel 128/g, (_, n) => `setara ${Math.round((n * s) / 128)} px pada sel ${s}`)
+      .replace(/sel 128×128/g, `sel ${s}×${s}`);
+  };
   const jurus = daftarJurus(kartu);
   const senjata = pakaiSenjata(preset, opsi.ekspresi) ? opsi.senjata ?? (preset.senjata === 'tanpa' ? 'tanpa' : 'penampilan') : null;
 
@@ -305,9 +315,9 @@ export function susunPrompt(data, opsi) {
         bagian(objek ? 'Ciri' : 'Ciri tetap', ciri),
         bagian('Penampilan', penampilan),
         bagian('Pengecualian untuk penampilan ini (mengalahkan ciri tetap di atas)', teks(p.traitExceptions) ? [teks(p.traitExceptions)] : []),
-        bagian('Instruksi', [...ikuti, ...l.instruksi, teks(preset.gaya)].filter(Boolean)),
+        bagian('Instruksi', [...ikuti, ...l.instruksi, sesuaiSel(teks(preset.gaya))].filter(Boolean)),
         bagian('Larangan', [teks(objek ? kartu.prohibitions : p.prohibitions), teks(preset.larangan)].filter(Boolean)),
-        bagian('Syarat teknis', [ukuranPakai && `Ukuran gambar: ${ukuranPakai}.`, teks(preset.teknis).replaceAll('{sel}', sel)].filter(Boolean)),
+        bagian('Syarat teknis', [ukuranPakai && `Ukuran gambar: ${ukuranPakai}.`, sesuaiSel(teks(preset.teknis)).replaceAll('{sel}', sel)].filter(Boolean)),
       ].filter(Boolean).join('\n\n'),
     })),
   };
