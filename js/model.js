@@ -9,6 +9,9 @@ export const JENIS_OBJEK = { monster: 'Monster', latar: 'Latar', prop: 'Prop', u
 export const JENIS_ASET = ['portrait', 'walk', 'idle', 'combat', 'skill', 'reference', 'other'];
 export const KEBUTUHAN = ['diperlukan', 'tidak', 'belum_ditentukan'];
 export const STATUS = ['belum_dibuat', 'prompt_siap', 'menunggu_persetujuan', 'perlu_revisi', 'disetujui', 'terpasang'];
+export const JENIS_SUARA = { lagu: 'Lagu', efek: 'Efek', seruan: 'Seruan dan geraman', jingle: 'Jingle', suasana: 'Suasana' };
+export const STATUS_SUARA = { belum: 'Belum', bahan: 'Sudah ada bahan', selesai: 'Selesai' };
+export const LISENSI = { cc0: 'CC0', cc_by: 'CC-BY', nc: 'NC (bukan untuk komersial)', lain: 'Lain / tidak jelas' };
 
 // [kunci, label, tipe]  tipe: teks | panjang | angka | kelompok | jenis
 export const IDENTITAS = [
@@ -154,6 +157,34 @@ function periksaKolom(o, daftar, di) {
   }
 }
 
+// Bagian suara boleh tidak ada (data dan backup lama).
+function periksaSuara(data) {
+  const daftar = (kunci, nama, kolom) => {
+    if (data[kunci] === undefined) return;
+    if (!Array.isArray(data[kunci])) throw new Error(`Bagian "${kunci}" rusak.`);
+    const ids = new Set();
+    data[kunci].forEach((x, i) => {
+      if (!objekBiasa(x) || typeof x.id !== 'string' || !POLA_ID.test(x.id)) throw new Error(`${nama} ke-${i + 1} rusak.`);
+      if (ids.has(x.id)) throw new Error(`${nama} "${x.id}" ganda.`);
+      ids.add(x.id);
+      for (const [k, pilihan] of kolom) {
+        const v = x[k];
+        if (v === undefined || v === null) continue;
+        if (typeof v !== 'string') throw new Error(`${nama} "${x.id}": "${k}" harus berupa teks.`);
+        if (pilihan && v !== '' && !Object.hasOwn(pilihan, v)) throw new Error(`${nama} "${x.id}": "${k}" berisi nilai tidak dikenal "${v}".`);
+      }
+    });
+  };
+  const teks = (...k) => k.map((x) => [x]);
+  daftar('sounds', 'Suara', [...teks('kode', 'nama', 'catatan', 'judul', 'sumber', 'pembuat', 'tautan', 'berkas'),
+    ['jenis', JENIS_SUARA], ['status', STATUS_SUARA], ['lisensi', LISENSI]]);
+  daftar('soundTypes', 'Jenis pencarian', [...teks('nama', 'kata'), ['jenis', JENIS_SUARA]]);
+  if (data.soundLimits !== undefined
+    && !(objekBiasa(data.soundLimits) && Object.values(data.soundLimits).every(objekBiasa))) {
+    throw new Error('Bagian "soundLimits" rusak.');
+  }
+}
+
 export function validasi(data) {
   if (!objekBiasa(data) || data.app !== 'workbench') throw new Error('Ini bukan backup Workbench.');
   for (const k of ['characters', 'objects', 'assets', 'presets']) {
@@ -201,6 +232,8 @@ export function validasi(data) {
   });
 
   const aset = new Set();
+  periksaSuara(data);
+
   data.assets.forEach((a, i) => {
     if (!objekBiasa(a) || typeof a.id !== 'string' || !a.id || typeof a.ownerId !== 'string') throw new Error(`Aset ke-${i + 1} rusak.`);
     if (aset.has(a.id)) throw new Error(`Aset "${a.id}" ganda.`);
@@ -262,6 +295,14 @@ export function banding(lama, baru) {
     else hasil[stabil(a.get(id)) === stabil(isi) ? 'sama' : 'berubah'].push(isi[1]);
   }
   for (const [id, isi] of a) if (!b.has(id)) hasil.hilang.push(isi[1]);
+  const suaraLama = new Map((lama.sounds ?? []).map((s) => [s.id, stabil(s)]));
+  const suaraBaru = baru.sounds ?? [];
+  const idSuara = new Set(suaraBaru.map((s) => s.id));
+  hasil.suara = {
+    baru: suaraBaru.filter((s) => !suaraLama.has(s.id)).length,
+    berubah: suaraBaru.filter((s) => suaraLama.has(s.id) && suaraLama.get(s.id) !== stabil(s)).length,
+    hilang: [...suaraLama.keys()].filter((id) => !idSuara.has(id)).length,
+  };
   const idAset = new Set(baru.assets.map((x) => x.id));
   hasil.asetHilang = lama.assets.filter((x) => !idAset.has(x.id)).length;
   return hasil;
@@ -285,9 +326,16 @@ export function gabung(lama, baru) {
   // Kartu yang pindah jenis (tokoh <-> objek) dibuang dari tempat lamanya.
   const idTokoh = new Set(baru.characters.map((c) => c.id));
   const idObjek = new Set(baru.objects.map((o) => o.id));
+  // Bagian suara hanya ditulis bila salah satu sisi punya, supaya data lama tidak berubah bentuk.
+  const suara = {};
+  for (const k of ['sounds', 'soundTypes']) {
+    if (lama[k] || baru[k]) suara[k] = gabungDaftar(lama[k] ?? [], baru[k] ?? []);
+  }
+  if (lama.soundLimits || baru.soundLimits) suara.soundLimits = { ...lama.soundLimits, ...baru.soundLimits };
   return salin({
     ...lama,
     ...baru,
+    ...suara,
     characters: gabungDaftar(lama.characters.filter((c) => !idObjek.has(c.id)), baru.characters),
     objects: gabungDaftar(lama.objects.filter((o) => !idTokoh.has(o.id)), baru.objects),
     assets: gabungDaftar(lama.assets, baru.assets),
@@ -298,6 +346,9 @@ export function gabung(lama, baru) {
 
 export const gantiSemua = (lama, baru) => salin(baru);
 export const jumlahKartu = (d) => semuaKartu(d).length;
+export const jumlahSuara = (d) => d.sounds?.length ?? 0;
+// "3 kartu", ditambah "5 suara" bila ada.
+export const ringkasIsi = (d) => `${jumlahKartu(d)} kartu${jumlahSuara(d) ? `, ${jumlahSuara(d)} suara` : ''}`;
 
 export function waktuLokal(t = new Date()) {
   const d2 = (n) => String(n).padStart(2, '0');

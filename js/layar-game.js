@@ -2,7 +2,7 @@
 import {
   UTAMA, PANJANG_NAMA, aktif, bacaDaftar, buatGame, dataGame, gantiNama, hapusGame, kunciPrompt, perluBackup, periksaNama, presetSaja,
 } from './game.js';
-import { jumlahKartu } from './model.js';
+import { ringkasIsi } from './model.js';
 import { store, tungguSimpan } from './store.js';
 import { selesaiSemua } from './db.js';
 import { tungguDraf } from './draf.js';
@@ -74,7 +74,7 @@ export function bukaLayarGame() {
       ...semua.map(({ g, data, meta }) => el('section', { class: 'panel bagian' },
         el('h2', {}, g.nama),
         g.id === aktif.id ? el('p', { class: 'hijau' }, 'Sedang dibuka') : '',
-        data ? el('p', {}, `${jumlahKartu(data)} kartu · Backup terakhir: ${meta.lastBackupAt ? tanggal(meta.lastBackupAt) : 'belum pernah'}`)
+        data ? el('p', {}, `${ringkasIsi(data)} · Backup terakhir: ${meta.lastBackupAt ? tanggal(meta.lastBackupAt) : 'belum pernah'}`)
           : el('p', { class: 'bahaya' }, 'Isi game ini tidak bisa dibaca.'),
         data && perluBackup(data, meta) ? el('p', { class: 'peringatan' }, 'Waktunya backup.') : '',
         g.id === aktif.id ? '' : tombol('Buka', () => pindahGame(g.id), 'utama lebar'),
@@ -114,7 +114,7 @@ export function bukaLayarGame() {
     const ya = await dialog('Game baru', [
       el('label', {}, 'Nama game', kotak),
       el('label', {}, 'Salin preset dari', asal),
-      el('p', { class: 'ket' }, 'Hanya preset yang disalin. Tokoh, objek, dan aset mulai kosong.'),
+      el('p', { class: 'ket' }, 'Hanya preset dan batas suara yang disalin. Tokoh, objek, aset, dan daftar suara mulai kosong.'),
       salah,
     ], [{ label: 'Batal' }, {
       label: 'Buat', nilai: true, kelas: 'utama',
@@ -125,7 +125,7 @@ export function bukaLayarGame() {
     let game;
     try {
       const { data } = dari.id === aktif.id ? store : await dataGame(dari.id);
-      game = await buatGame(kotak.value, presetSaja(data));
+      game = await buatGame(kotak.value, presetSaja(data, dari.id));
     } catch (e) {
       console.warn(e);
       return toast('Gagal membuat game. Memori HP mungkin penuh.', { lama: 8000 });
@@ -141,7 +141,7 @@ export function bukaLayarGame() {
     const salah = el('p', { class: 'bahaya', role: 'alert' });
     const kotak = kotakNama('', salah);
     const ya = await dialog('Hapus game?', [
-      el('p', {}, `"${g.nama}"${data ? ` (${jumlahKartu(data)} kartu)` : ''} akan dihapus beserta draf Susunnya. Tidak bisa dibatalkan. Hanya gambar backup yang bisa mengembalikannya.`),
+      el('p', {}, `"${g.nama}"${data ? ` (${ringkasIsi(data)})` : ''} akan dihapus beserta draf Susunnya. Tidak bisa dibatalkan. Hanya gambar backup yang bisa mengembalikannya.`),
       el('label', {}, `Ketik "${g.nama}" untuk menghapus`, kotak),
       salah,
     ], [{ label: 'Batal' }, {

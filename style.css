@@ -56,7 +56,7 @@ p.bahaya:empty, span.ket:empty { display: none; }
 .ingat { border: 1px solid var(--aksen); border-radius: 8px; padding: 10px; font-weight: 600; }
 
 nav {
-  position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--latar);
   border-top: 1px solid var(--garis);
 }
@@ -140,3 +140,9 @@ h3 { font-size: 16px; margin: 12px 0 4px; }
 
 /* Lembar tempur */
 .ketuk canvas { display: block; width: 100%; image-rendering: pixelated; }
+
+/* Suara */
+a.tombol {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px;
+  color: var(--teks); text-decoration: none; border: 1px solid var(--garis); border-radius: 8px; background: var(--latar);
+}

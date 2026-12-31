@@ -1,5 +1,5 @@
 // Bagian Backup di tab Aset: simpan/cek/pulihkan gambar, cara teks, kembalikan.
-import { bacaBackupBerlabel, banding, gabung, gantiSemua, idDariNama, isiSama, jumlahKartu, teksBackup } from './model.js';
+import { bacaBackupBerlabel, banding, gabung, gantiSemua, idDariNama, isiSama, ringkasIsi, teksBackup } from './model.js';
 import { aktif, bacaDaftar, gameLainPerluBackup, pemilikBackup, perluBackup } from './game.js';
 import { bukaLayarGame, pindahGame, pulihkanGameBaru } from './layar-game.js';
 import { buatPng, unduh, bacaPng, pilihGambar } from './berkas.js';
@@ -90,7 +90,7 @@ const dibuatPada = (data) => {
 
 // Backup milik game lain tidak pernah digabung ke game yang sedang dibuka.
 async function bukanGameIni({ jenis, game }, data) {
-  const rincian = el('p', {}, `Jumlah kartu: ${jumlahKartu(data)} · Dibuat: ${dibuatPada(data)}`);
+  const rincian = el('p', {}, `Isi: ${ringkasIsi(data)} · Dibuat: ${dibuatPada(data)}`);
   const tetap = el('p', {}, `Yang sedang dibuka "${aktif.nama}". Tidak ada yang diubah.`);
   if (jenis === 'lain') {
     const ya = await dialog('Backup game lain', [
@@ -123,11 +123,11 @@ async function cekGambar(berkas) {
   }
   await dialog('Gambar backup utuh', [
     el('p', {}, `Game: ${aktif.nama}`),
-    el('p', {}, `Jumlah kartu: ${jumlahKartu(baru)}`),
+    el('p', {}, `Isi: ${ringkasIsi(baru)}`),
     el('p', {}, `Dibuat: ${dibuatPada(baru)}`),
     el('p', {}, sama
       ? 'Isinya sama dengan data sekarang. "Backup terakhir" diperbarui.'
-      : `Isinya berbeda dengan data sekarang (${jumlahKartu(store.data)} kartu), jadi "Backup terakhir" tidak diubah.`),
+      : `Isinya berbeda dengan data sekarang (${ringkasIsi(store.data)}), jadi "Backup terakhir" tidak diubah.`),
   ], [{ label: 'Tutup' }]);
 }
 
@@ -150,7 +150,7 @@ function sudahDisalin(perubahanSaatDisalin) {
 async function salinBackup() {
   const teks = teksBackup(store.data, undefined, aktif);
   const n = store.meta.changes;
-  const info = `${jumlahKartu(store.data)} kartu, ${ukuran(teks)}`;
+  const info = `${ringkasIsi(store.data)}, ${ukuran(teks)}`;
   try {
     await navigator.clipboard.writeText(teks);
     sudahDisalin(n);
@@ -223,7 +223,9 @@ function ringkasan(halaman, baru) {
       el('p', {}, `Berubah: ${h.berubah.length}`), nama(h.berubah),
       el('p', {}, `Sama: ${h.sama.length}`),
       el('p', { class: h.hilang.length ? 'bahaya' : '' }, `Akan hilang bila "Ganti semua": ${h.hilang.length}`), nama(h.hilang),
-      h.asetHilang ? el('p', { class: 'bahaya' }, `Catatan aset yang hilang bila "Ganti semua": ${h.asetHilang}`) : ''),
+      h.asetHilang ? el('p', { class: 'bahaya' }, `Catatan aset yang hilang bila "Ganti semua": ${h.asetHilang}`) : '',
+      h.suara.baru || h.suara.berubah ? el('p', {}, `Suara: ${h.suara.baru} baru, ${h.suara.berubah} berubah`) : '',
+      h.suara.hilang ? el('p', { class: 'bahaya' }, `Suara yang hilang bila "Ganti semua": ${h.suara.hilang}`) : ''),
     el('p', { class: 'ket' }, 'Gabungkan: kartu dari backup menang, kartu lain tetap ada. Ganti semua: data menjadi persis seperti backup.'),
     tombol('Gabungkan', () => terapkan(gabung, 'Data digabungkan.'), 'utama lebar'),
     tombol('Ganti semua', () => terapkan(gantiSemua, 'Data diganti.'), 'merah lebar'),
@@ -236,7 +238,7 @@ async function kembalikan() {
   const lama = await ambilSebelum();
   if (!lama) return;
   const ya = await dialog('Kembalikan data?', el('p', {},
-    `Data diganti dengan salinan sebelum pemulihan (${jumlahKartu(lama)} kartu). Data sekarang (${jumlahKartu(store.data)} kartu) disimpan sebagai gantinya, jadi bisa ditukar balik.`),
+    `Data diganti dengan salinan sebelum pemulihan (${ringkasIsi(lama)}). Data sekarang (${ringkasIsi(store.data)}) disimpan sebagai gantinya, jadi bisa ditukar balik.`),
   [{ label: 'Batal' }, { label: 'Kembalikan', nilai: true, kelas: 'utama' }]);
   if (!ya) return;
   try {
