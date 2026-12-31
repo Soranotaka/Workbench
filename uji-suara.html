@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uji suara</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <h1>Uji suara di HP</h1>
+    <p>Halaman ini hanya untuk percobaan. Data Workbench dan save game tidak disentuh.</p>
+    <p class="ket" id="dibuka"></p>
+
+    <section class="panel bagian">
+      <h2>1. Rekam</h2>
+      <p>Ketuk Mulai, izinkan mikrofon, bicara sebentar. Rekaman berhenti sendiri setelah 5 detik.</p>
+      <button class="utama lebar" id="rekam">Mulai rekam</button>
+      <audio id="putarRekam" controls hidden style="width:100%"></audio>
+    </section>
+
+    <section class="panel bagian">
+      <h2>2. Simpan ke HP</h2>
+      <p>Aktif setelah merekam. Ketuk keduanya, lalu buka aplikasi File (folder Download) dan coba putar.</p>
+      <button class="lebar" id="simpanAsli" disabled>Simpan rekaman asli</button>
+      <button class="lebar" id="simpanWav" disabled>Simpan sebagai WAV</button>
+    </section>
+
+    <section class="panel bagian">
+      <h2>3. Pilih berkas suara</h2>
+      <p>Pilih salah satu berkas yang baru disimpan, atau lagu di HP.</p>
+      <p class="peringatan">Kalau browser keluar sendiri atau halaman kembali kosong, itu juga hasil. Laporkan saja.</p>
+      <label class="lebar">Berkas suara
+        <input type="file" id="pilih" accept="audio/*">
+      </label>
+      <audio id="putarPilih" controls hidden style="width:100%"></audio>
+    </section>
+
+    <section class="panel bagian">
+      <h2>Hasil (tangkap layar bagian ini)</h2>
+      <p>Rekam: <b id="hRekam">belum dicoba</b></p>
+      <p>Simpan asli: <b id="hAsli">belum dicoba</b></p>
+      <p>Simpan WAV: <b id="hWav">belum dicoba</b></p>
+      <p>Pilih berkas: <b id="hPilih">belum dicoba</b></p>
+      <p>Bisa merekam sebagai: <b id="hFormat">memeriksa…</b></p>
+      <p>Bisa membuat Opus (bahan .ogg): <b id="hOpus">memeriksa…</b></p>
+      <p class="ket" id="hBrowser"></p>
+    </section>
+  </main>
+  <script type="module" src="./js/uji-suara.js"></script>
+</body>
+</html>

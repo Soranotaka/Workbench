@@ -47,6 +47,9 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - Kolom opsional pada penampilan (ikut backup): `portraitNormal` = `{ w, h, scale, x, y, points }` dan `skinNo`. Disimpan saat `normal` disimpan.
 - Gambar `normal` terakhir untuk pembanding ada di basis data game, kunci `potret:<id>:<penampilan>`, tidak ikut backup.
 
+## Uji suara
+`uji-suara.html` (+ `js/uji-suara.js`): halaman percobaan sebelum alat suara (rekam, simpan, pilih berkas suara). Tidak menyimpan data. Boleh dihapus setelah WB-7.
+
 ## Berkas
 HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, gabung/ganti),
 `js/game.js` (daftar game, pemilik backup) + `js/layar-game.js` (nama game, layar Game, pindah game),
