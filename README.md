@@ -2,7 +2,7 @@
 HIDUP JOKOWI
 
 
-Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyusun lembar jalan dan potret (WB-3a, WB-3b), daftar aset (WB-4), lembar tempur (WB-5), daftar suara (WB-7a), dan pembuat efek suara (WB-7b).
+Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyusun lembar jalan dan potret (WB-3a, WB-3b), daftar aset (WB-4), lembar tempur (WB-5), daftar suara (WB-7a), pembuat efek suara (WB-7b), dan perapi serta perekam suara (WB-7c).
 
 ## Membuka
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
@@ -48,10 +48,12 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - Gambar `normal` terakhir untuk pembanding ada di basis data game, kunci `potret:<id>:<penampilan>`, tidak ikut backup.
 
 ## Suara
-- Tab Suara, bagian Daftar: kebutuhan suara per game. Berkas suara tidak dipilih dan tidak disimpan di alat.
+- Tab Suara, bagian Daftar: kebutuhan suara per game. Berkas suara tidak disimpan di alat.
 - Buat efek (dari tab Suara, atau "Buat sendiri" pada kebutuhan jenis Efek): delapan macam bunyi, disimpan sebagai `.ogg` Opus mono. Resepnya (`resep`: versi, macam, angka acak, empat geseran) disimpan pada kebutuhan, jadi ikut backup dan bisa dibunyikan lagi. Mengubah isi `js/efek.js` mengubah bunyi resep lama.
 - Suara buatan sendiri (punya resep, tanpa pembuat, lisensi, dan tautan) tidak masuk "Salin kredit".
 - Masuk data utama game, jadi ikut backup: `sounds`, `soundTypes` (jenis pencarian tambahan), `soundLimits` (batas per jenis). Semuanya boleh tidak ada.
+- Rapikan dan rekam (dari tab Suara atau dari satu kebutuhan): berkas dipilih hanya lewat `showOpenFilePicker` (`<input type=file>` menutup Chrome di HP), atau direkam. Potong, pudar, samakan keras (puncak, atau LUFS bila batas jenisnya punya `lufs`), sambung ulang, lalu simpan `.ogg` Opus mono. Laju bit diturunkan (64 ke paling rendah 24 kbps) supaya muat di batas. Lagu hanya diperiksa dan dicatat.
+- Rekaman sendiri (sumber "Rekaman sendiri", tanpa pembuat, lisensi, dan tautan) juga tidak masuk "Salin kredit".
 - "Tempel daftar": satu baris `kode, nama, jenis` (pemisah tab, `|`, `;`, atau koma). Baris yang tidak terbaca ditampilkan, tidak ditebak.
 - "Salin kredit": suara berstatus "Sudah ada bahan" atau "Selesai", ditambah semua CC-BY.
 - "Cari di web" hanya membuka halaman pencarian Freesound (disaring CC0), OpenGameArt, dan Openverse. Format alamatnya ada di `alamatCari` (`js/suara.js`).
@@ -70,7 +72,8 @@ HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, ga
 `js/potret.js` (penempatan dan pemeriksaan potret), `js/tab-potret.js`,
 `js/aset.js` (urutan dan hitungan aset), `js/tab-aset.js`,
 `js/suara.js` (daftar suara, tempelan, kredit, alamat pencarian), `js/tab-suara.js`,
-`js/efek.js` (resep -> sampel suara), `js/ogg.js` (pembungkus .ogg), `js/tab-efek.js`,
+`js/efek.js` (resep -> sampel suara), `js/ogg.js` (pembungkus .ogg), `js/audio.js` (putar dan buat .ogg), `js/tab-efek.js`,
+`js/rapi.js` (olah sampel), `js/tab-rapi.js`,
 `js/tokoh.js`, `js/tempel.js`, `js/backup.js`, `js/ui.js`, `js/app.js`.
 
 ## Uji

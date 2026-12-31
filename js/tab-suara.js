@@ -1,5 +1,5 @@
-// Tab Suara: pintu ke Buat efek, lalu daftar kebutuhan suara game yang dibuka, tempel daftar, kredit, dan cari di web.
-// Berkas suara tidak dipilih atau disimpan di sini.
+// Tab Suara: pintu ke Buat efek dan Rapikan, lalu daftar kebutuhan suara game yang dibuka, tempel daftar, kredit, dan cari di web.
+// Berkas suara tidak disimpan di alat.
 import { kosong, salin } from './model.js';
 import {
   JENIS_SUARA, STATUS_SUARA, LISENSI, JENIS_CARI, alamatCari, bacaTempelan, batasSuara, kodeTerpakai, kredit, namaSuara,
@@ -10,6 +10,7 @@ import { aktif } from './game.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
 import { ingat, ambilRiwayat } from './tokoh.js';
 import { bukaEfek } from './tab-efek.js';
+import { bukaRapi } from './tab-rapi.js';
 
 const saring = { jenis: '', status: '' };
 const daftarSuara = () => store.data.sounds ?? [];
@@ -42,6 +43,10 @@ export function tampilSuara(wadah) {
     el('h2', {}, 'Buat efek'),
     el('p', { class: 'ket' }, 'Bunyi pendek dibuat di HP, lalu disimpan sebagai .ogg.'),
     tombol('Buat efek', () => bukaEfek(null, isiHasil), 'lebar')),
+  el('section', { class: 'panel bagian' },
+    el('h2', {}, 'Rapikan dan rekam'),
+    el('p', { class: 'ket' }, 'Potong, pudarkan, dan samakan keras berkas dari HP atau rekaman sendiri.'),
+    tombol('Rapikan atau rekam', () => bukaRapi(null, isiHasil), 'lebar')),
   el('section', { class: 'panel bagian' },
     el('h2', {}, 'Daftar'),
     tombol('+ Kebutuhan', () => suaraBaru(isiHasil), 'utama lebar'),
@@ -209,6 +214,7 @@ function bukaSuara(id, sesudah) {
       // Sesudah layar efek ditutup, isian di sini digambar ulang (status, nama berkas, sumber).
       s.jenis === 'efek' || !s.jenis || s.resep ? tombol('Buat sendiri', () => bukaEfek(id, gambar), 'utama lebar') : '',
       tombol('Cari di web', () => bukaCari(cari()), 'utama lebar'),
+      tombol(s.jenis === 'lagu' ? 'Periksa berkas lagu' : 'Rekam atau rapikan berkas', () => bukaRapi(id, gambar), 'utama lebar'),
       awas,
       pilihan('Status', 'status', STATUS_SUARA, statusSuara(s)),
       tulisan('Nama', 'nama'),

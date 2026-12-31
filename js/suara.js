@@ -101,8 +101,11 @@ export function bacaTempelan(teks, daftar = []) {
 }
 
 // ---------- Kredit ----------
-// Buatan sendiri: punya resep dan tidak mencatat asal dari luar.
-export const buatanSendiri = (s) => !!s.resep && ['pembuat', 'lisensi', 'tautan'].every((k) => kosong(s[k]));
+export const ASAL_SENDIRI = 'Buatan sendiri (Workbench)';
+export const ASAL_REKAMAN = 'Rekaman sendiri';
+
+// Buatan sendiri: punya resep atau direkam sendiri, dan tidak mencatat asal dari luar.
+export const buatanSendiri = (s) => (!!s.resep || s.sumber === ASAL_REKAMAN) && ['pembuat', 'lisensi', 'tautan'].every((k) => kosong(s[k]));
 
 // Suara yang dipakai: sudah ada bahan atau selesai. CC-BY selalu ikut, apa pun statusnya.
 export const masukKredit = (s) => !buatanSendiri(s) && (statusSuara(s) !== 'belum' || s.lisensi === 'cc_by');
@@ -132,15 +135,17 @@ export function kredit(daftar) {
   };
 }
 
-// ---------- Efek buatan sendiri ----------
-export const ASAL_SENDIRI = 'Buatan sendiri (Workbench)';
+// ---------- Berkas yang dibuat di alat ----------
+const namaBersih = (nama) => String(nama ?? '').trim().replace(/\.(ogg|mp3|wav|webm|m4a)$/i, '');
 
 // Nama berkas dari kebutuhan (kolom "Nama berkas" menang), atau dari resepnya.
 export function namaBerkasEfek(s, resep) {
   if (!s) return `efek_${resep.macam}_${resep.acak}.ogg`;
-  const tulisan = (s.berkas ?? '').trim().replace(/\.(ogg|mp3|wav|webm|m4a)$/i, '');
-  return `${tulisan || s.id}.ogg`;
+  return `${namaBersih(s.berkas) || s.id}.ogg`;
 }
+
+// Tanpa kebutuhan: dari nama berkas asal. ekstensi: 'ogg' untuk hasil olahan.
+export const namaBerkasRapi = (s, asal) => `${s ? namaBersih(s.berkas) || s.id : namaBersih(asal).replace(/[\\/:*?"<>|]+/g, '_') || 'suara'}.ogg`;
 
 // gantiAsal: buang catatan asal dari luar, karena bunyinya sekarang buatan sendiri.
 export function pakaiResep(s, resep, berkas, gantiAsal = false) {
@@ -148,7 +153,17 @@ export function pakaiResep(s, resep, berkas, gantiAsal = false) {
   s.berkas = berkas;
   if (statusSuara(s) === 'belum') s.status = 'bahan';
   if (gantiAsal) Object.assign(s, { judul: '', sumber: '', pembuat: '', lisensi: '', tautan: '' });
-  if (kosong(s.sumber)) s.sumber = ASAL_SENDIRI;
+  if (kosong(s.sumber) || s.sumber === ASAL_REKAMAN) s.sumber = ASAL_SENDIRI;
+}
+
+// Suara dari berkas atau rekaman menggantikan bahan lama, jadi resep tidak berlaku lagi.
+export function pakaiBerkas(s, berkas, { rekaman = false, gantiAsal = false } = {}) {
+  delete s.resep;
+  s.berkas = berkas;
+  if (statusSuara(s) === 'belum') s.status = 'bahan';
+  if (s.sumber === ASAL_SENDIRI || s.sumber === ASAL_REKAMAN) s.sumber = '';
+  if (gantiAsal) Object.assign(s, { judul: '', sumber: '', pembuat: '', lisensi: '', tautan: '' });
+  if (rekaman && kosong(s.sumber)) s.sumber = ASAL_REKAMAN;
 }
 
 // ---------- Cari di web ----------

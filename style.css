@@ -147,3 +147,5 @@ a.tombol {
   display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px;
   color: var(--teks); text-decoration: none; border: 1px solid var(--garis); border-radius: 8px; background: var(--latar);
 }
+.gelombang { display: block; width: 100%; height: 120px; touch-action: none; }
+.geser.rapat button { padding: 8px 2px; font-size: 13px; white-space: nowrap; }
