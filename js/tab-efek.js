@@ -2,7 +2,7 @@
 // Dari satu kebutuhan suara, resepnya ikut disimpan pada kebutuhan itu.
 import { kosong, salin } from './model.js';
 import { MACAM, NADA, GERAK, KASAR, LAJU, buatSampel, resepAcak, resepBawaan } from './efek.js';
-import { bungkusOgg, kepalaOpus } from './ogg.js';
+import { buatBerkas, dengar, berhenti } from './audio.js';
 import {
   ASAL_SENDIRI, batasSuara, kodeTerpakai, namaBerkasEfek, namaSuara, pakaiResep, siapkanBatas, tambahSuara,
 } from './suara.js';
@@ -14,85 +14,6 @@ import { ingat } from './tokoh.js';
 
 const angka = (n, d = 2) => n.toFixed(d).replace('.', ',');
 const benihBaru = () => crypto.getRandomValues(new Uint32Array(1))[0] % 100000;
-
-// ---------- Dengar ----------
-let konteks;
-let sumber;
-
-function berhenti() {
-  try { sumber?.stop(); } catch { /* sudah berhenti */ }
-  sumber = null;
-}
-
-function dengar(sampel) {
-  konteks ??= new AudioContext();
-  konteks.resume();
-  berhenti();
-  const buffer = konteks.createBuffer(1, sampel.length, LAJU);
-  buffer.copyToChannel(sampel, 0);
-  sumber = konteks.createBufferSource();
-  sumber.buffer = buffer;
-  sumber.connect(konteks.destination);
-  sumber.start();
-}
-
-// ---------- .ogg ----------
-async function buatOgg(sampel) {
-  if (!window.AudioEncoder) throw new Error('Browser ini tidak bisa membuat .ogg.');
-  const paket = [];
-  let kepala;
-  let salah;
-  const pembuat = new AudioEncoder({
-    output: (potongan, info) => {
-      const d = info?.decoderConfig?.description;
-      if (d && !kepala) kepala = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0));
-      const isi = new Uint8Array(potongan.byteLength);
-      potongan.copyTo(isi);
-      paket.push(isi);
-    },
-    error: (e) => { salah = e; },
-  });
-  pembuat.configure({ codec: 'opus', sampleRate: LAJU, numberOfChannels: 1, bitrate: 64000 });
-  // Ditambah hening, supaya ekor suara tidak tertinggal di dalam pemampat.
-  const data = new Float32Array(sampel.length + LAJU / 10);
-  data.set(sampel);
-  const masuk = new AudioData({
-    format: 'f32-planar', sampleRate: LAJU, numberOfChannels: 1, numberOfFrames: data.length, timestamp: 0, data,
-  });
-  pembuat.encode(masuk);
-  masuk.close();
-  await pembuat.flush();
-  pembuat.close();
-  if (salah) throw salah;
-  const sah = kepala?.length >= 19 && String.fromCharCode(...kepala.subarray(0, 8)) === 'OpusHead';
-  return new Blob([bungkusOgg(paket, { sampel: sampel.length, kepala: sah ? kepala : kepalaOpus(), seri: benihBaru() })], { type: 'audio/ogg' });
-}
-
-// Berkas yang jadi dibaca ulang, supaya berkas rusak ketahuan di sini, bukan di game.
-// Hasil: puncak suaranya, atau null bila tidak terbaca.
-async function puncakBerkas(blob) {
-  try {
-    // Dibaca pada 48 kHz, supaya puncaknya tidak berubah karena ganti laju.
-    const data = (await new OfflineAudioContext(1, 1, LAJU).decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
-    let puncak = 0;
-    for (const x of data) puncak = Math.max(puncak, Math.abs(x));
-    return puncak;
-  } catch {
-    return null;
-  }
-}
-
-// Pemampatan bisa menaikkan puncak. Bila lewat -1 dB, suaranya dikecilkan lalu dibuat ulang.
-async function buatBerkas(sampel) {
-  const batas = 10 ** (-1 / 20);
-  let kali = 1;
-  for (let coba = 0; ; coba++) {
-    const blob = await buatOgg(sampel.map((x) => x * kali));
-    const puncak = await puncakBerkas(blob);
-    if (puncak === null || puncak <= batas || coba === 3) return { blob, baik: puncak !== null };
-    kali *= (batas / puncak) * 0.97;
-  }
-}
 
 // ---------- Layar ----------
 // idSuara: kebutuhan yang dibuatkan bunyinya, atau kosong (coba-coba).
