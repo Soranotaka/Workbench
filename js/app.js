@@ -1,4 +1,4 @@
-// Navigasi empat tab dan awal aplikasi.
+// Navigasi empat tab, game yang dibuka, dan awal aplikasi.
 import { store, muat, padaMuatUlang, segarkanBilaBerubah } from './store.js';
 import { el, toast, tutupSemua, mulaiRiwayat } from './ui.js';
 import { tampilTokoh, lupakanRiwayat } from './tokoh.js';
@@ -6,6 +6,8 @@ import { tampilPrompt } from './tab-prompt.js';
 import { tampilSusun } from './tab-susun.js';
 import { aturPenyegar } from './backup.js';
 import { tampilAset, aturKePrompt } from './tab-aset.js';
+import { bukaGame, periksaGame } from './game.js';
+import { KUNCI_GAME, kepalaGame, segarkanKepala } from './layar-game.js';
 
 const TAB = [['aset', 'Aset'], ['tokoh', 'Tokoh'], ['prompt', 'Prompt'], ['susun', 'Susun']];
 const utama = document.getElementById('utama');
@@ -22,7 +24,7 @@ const HALAMAN = {
 };
 
 function tampil() {
-  utama.replaceChildren();
+  utama.replaceChildren(kepalaGame());
   HALAMAN[tab](utama);
   nav.replaceChildren(...TAB.map(([k, t]) => el('button', {
     type: 'button', class: k === tab ? 'aktif' : '', 'aria-current': k === tab ? 'page' : false,
@@ -47,6 +49,7 @@ function muatUlang(pesan) {
 async function mulai() {
   mulaiRiwayat();
   try {
+    await bukaGame(localStorage.getItem(KUNCI_GAME));
     await muat();
   } catch (e) {
     // Jangan tampilkan data kosong: nanti bisa menimpa data yang ada.
@@ -60,7 +63,11 @@ async function mulai() {
   padaMuatUlang(muatUlang);
   tampil();
   document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState === 'visible' && await segarkanBilaBerubah()) muatUlang('Data diperbarui dari tab lain.');
+    if (document.visibilityState !== 'visible') return;
+    const game = await periksaGame();
+    if (game === 'hilang') return location.reload(); // game ini dihapus di tab lain
+    if (game === 'nama') segarkanKepala();
+    if (await segarkanBilaBerubah()) muatUlang('Data diperbarui dari tab lain.');
   });
   navigator.storage?.persist?.().catch(() => {});
 }

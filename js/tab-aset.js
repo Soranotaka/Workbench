@@ -8,6 +8,7 @@ import {
 } from './aset.js';
 import { idAset, cariKartuPrompt } from './prompt.js';
 import { store, ubah, simpan, catatPerubahan } from './store.js';
+import { UTAMA, aktif } from './game.js';
 import { el, tombol, layar, dialog, toast, tutupSemua } from './ui.js';
 import { ingat, ambilRiwayat } from './tokoh.js';
 import { aturPilihan, jalanTersimpan } from './tab-prompt.js';
@@ -118,10 +119,12 @@ export function tampilAset(wadah) {
 
   wadah.append(el('h1', {}, 'Aset'), ingatan);
   if (!jumlahKartu(store.data)) {
+    // Teks tanpa label dianggap milik Menara Aeterna, jadi game lain tidak menawarkan "data awal".
     wadah.append(el('section', { class: 'panel bagian' },
       el('h2', {}, 'Data masih kosong'),
-      el('p', {}, 'Punya teks data awal atau backup? Tempel di sini.'),
-      tombol('Tempel data awal', bukaPulihkan, 'utama lebar')));
+      ...(aktif.id === UTAMA.id
+        ? [el('p', {}, 'Punya teks data awal atau backup? Tempel di sini.'), tombol('Tempel data awal', bukaPulihkan, 'utama lebar')]
+        : [el('p', {}, 'Buat tokoh di tab Tokoh, atau pulihkan backup game ini di bagian Backup.')])));
   }
   wadah.append(depan, sisa, semua);
   gambar();

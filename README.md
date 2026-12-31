@@ -8,8 +8,15 @@ Alat bantu pribadi: kartu tokoh game (WB-1) penyusun prompt gambar (WB-2), penyu
 GitHub → Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`.
 Alamatnya berakhiran `/Workbench/` (W besar).
 
+## Game
+- Satu Workbench berisi banyak game. Nama game yang dibuka ada di atas semua tab; tombol "Ganti" membuka daftar game.
+- Data lama menjadi milik "Menara Aeterna" (id `menara_aeterna`) dan tetap di tempatnya. Game ini bisa diganti nama, tidak bisa dihapus.
+- Game baru hanya menyalin preset dari game lain.
+- Backup dibuat per game. Nama game ada di nama berkas dan di dalam backup, jadi tidak bisa digabung ke game yang salah. Backup lama tanpa keterangan game dianggap milik Menara Aeterna.
+
 ## Data
-- Tersimpan di browser HP: IndexedDB `wb_main`, localStorage `wb_tab`.
+- Tersimpan di browser HP: satu IndexedDB per game (`wb_main` untuk Menara Aeterna, `wb_game_<id>` untuk yang lain), localStorage `wb_tab`, `wb_game` (game terakhir), dan `wb_prompt` (per game).
+- Daftar game ada di `wb_main` kunci `daftar_game`, ditulis tanpa menaikkan `rev`. `wbVersion` tetap 1.
 - **Menghapus data situs di browser menghapus data Workbench dan save game sekaligus.** Simpan backup dulu.
 - Jangan memasukkan data tokoh asli ke repo ini.
 - Backup utama berupa gambar PNG: "Simpan backup (gambar)", lalu "Cek gambar backup". Jangan diedit, diperkecil, atau dikirim lewat aplikasi yang memampatkan foto.
@@ -22,7 +29,7 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - "Yang harus dibuat berikutnya" dan "Sisa" hanya menghitung aset dengan kebutuhan "diperlukan".
 
 ## Susun
-- Draf tersimpan di `wb_main` kunci `susun` dan `susun:<id gambar>`. Tidak ikut backup dan tidak menaikkan `rev`.
+- Draf tersimpan di basis data game, kunci `susun` dan `susun:<id gambar>`. Tidak ikut backup dan tidak menaikkan `rev`.
 - Kepala di x 64, kaki di y 120, tinggi 96 px. Bisa diubah lewat teks preset jalan: "setara 96 px", "kepala di x 64", "kaki di y 120".
 - Tinggi 96 px dihitung per arah, jadi arah yang sudah jadi tidak berubah saat arah lain diisi.
 
@@ -31,17 +38,18 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 
 ## Lembar tempur
 - Semua aturan ukuran, baris, nama berkas, dan batas ada di satu tabel: `js/format.js`.
-- Satu draf per jenis, pemilik, dan penampilan: `wb_main` kunci `tempur:<jenis>:<id>:<penampilan>`, gambarnya di `susun:<id gambar>`. Tidak ikut backup, termasuk titik serang.
+- Satu draf per jenis, pemilik, dan penampilan: basis data game, kunci `tempur:<jenis>:<id>:<penampilan>`, gambarnya di `susun:<id gambar>`. Tidak ikut backup, termasuk titik serang.
 - Tinggi tubuh diukur pada baris pertama yang berisi. Antar gambar sumber: tokoh disamakan lewat lebar kepala, monster lewat luas tubuh.
 - Nama berkas monster selalu berawalan `mon_`; ditambahkan bila ID-nya belum memakainya. 1 KB = 1000 byte.
 
 ## Potret
 - Kanvas 512×512: garis mata y 185, tengah mata x 247, tinggi kepala 220 px. Kualitas WebP diturunkan sampai ≤120 KB (120.000 byte).
 - Kolom opsional pada penampilan (ikut backup): `portraitNormal` = `{ w, h, scale, x, y, points }` dan `skinNo`. Disimpan saat `normal` disimpan.
-- Gambar `normal` terakhir untuk pembanding ada di `wb_main` kunci `potret:<id>:<penampilan>`, tidak ikut backup.
+- Gambar `normal` terakhir untuk pembanding ada di basis data game, kunci `potret:<id>:<penampilan>`, tidak ikut backup.
 
 ## Berkas
 HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, gabung/ganti),
+`js/game.js` (daftar game, pemilik backup) + `js/layar-game.js` (nama game, layar Game, pindah game),
 `js/catatan.js` (pembaca catatan Gemini), `js/store.js` + `js/db.js` (simpan otomatis),
 `js/gambar.js` (backup <-> piksel) + `js/berkas.js` (canvas, unduh, galeri),
 `js/preset.js` (preset bawaan + ubahan), `js/prompt.js` (penyusun prompt), `js/tab-prompt.js`, `js/atur-preset.js`,

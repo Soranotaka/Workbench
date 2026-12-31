@@ -18,6 +18,7 @@ export async function muat() {
 
 let antre = Promise.resolve();
 let menunggu = false;
+let gagalTulis = false; // simpanan terakhir tidak sampai ke HP
 
 async function tulisSekarang(tambahan) {
   const rev = store.meta.rev;
@@ -28,6 +29,7 @@ async function tulisSekarang(tambahan) {
     store.meta.rev = rev;
     throw e;
   });
+  gagalTulis = false;
 }
 
 async function gagalSimpan(e) {
@@ -36,6 +38,7 @@ async function gagalSimpan(e) {
     pendengar.muatUlang.forEach((f) => f('Data diubah di tab lain, jadi dimuat ulang. Perubahan terakhir di sini tidak disimpan.'));
   } else {
     console.warn('Gagal menyimpan', e);
+    gagalTulis = true;
     kabari('gagal');
   }
 }
@@ -55,6 +58,12 @@ export function simpan() {
     }
   });
   return antre;
+}
+
+// Menunggu semua simpanan data. false bila yang terakhir gagal.
+export async function tungguSimpan() {
+  await antre;
+  return !gagalTulis;
 }
 
 export function catatPerubahan() {

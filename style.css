@@ -96,6 +96,11 @@ summary { min-height: 44px; padding: 10px 12px; cursor: pointer; font-weight: 60
 .toast { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; pointer-events: auto; background: var(--latar); max-width: 620px; margin: 0 auto; width: 100%; }
 .toast button { flex: none; }
 
+/* Game */
+.kepala-game { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 12px; margin-bottom: 8px; }
+.kepala-game strong { min-width: 0; }
+.kepala-game button { flex: none; }
+
 /* Aset */
 h3 { font-size: 16px; margin: 12px 0 4px; }
 .hitung { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; }

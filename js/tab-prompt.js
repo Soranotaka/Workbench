@@ -6,16 +6,17 @@ import {
   susunPerbaikan, tandaiSiap, idAset, pakaiSenjata,
 } from './prompt.js';
 import { store, ubah, simpan, catatPerubahan } from './store.js';
+import { aktif, kunciPrompt } from './game.js';
 import { el, tombol, layar, dialog, toast } from './ui.js';
 import { bukaKartu, ingat as ingatBatal, potret } from './tokoh.js';
 import { bukaAturPreset } from './atur-preset.js';
 
-const KUNCI = 'wb_prompt';
+const kunci = () => kunciPrompt(aktif.id); // pilihan terakhir, per game
 const awal = { id: '', appearance: '', preset: '', ekspresi: 'normal', arah: 'kanan', pose: 'siaga_1', poseTeks: '', cermin: true, senjata: null, jalan: {} };
 
 function baca() {
   try {
-    return { ...awal, jalan: {}, ...JSON.parse(localStorage.getItem(KUNCI)) };
+    return { ...awal, jalan: {}, ...JSON.parse(localStorage.getItem(kunci())) };
   } catch {
     return { ...awal, jalan: {} };
   }
@@ -23,7 +24,7 @@ function baca() {
 
 // Dipakai tombol "Buat prompt" di tab Aset.
 export const jalanTersimpan = () => baca().jalan;
-export const aturPilihan = (perubahan) => localStorage.setItem(KUNCI, JSON.stringify({ ...baca(), ...perubahan }));
+export const aturPilihan = (perubahan) => localStorage.setItem(kunci(), JSON.stringify({ ...baca(), ...perubahan }));
 
 const nama = (k) => k.displayName || k.name || k.id;
 const opsiDari = (daftar) => daftar.map(([v, t]) => el('option', { value: v }, t));
@@ -37,7 +38,7 @@ export function tampilPrompt(wadah) {
   const hasil = el('div');
   wadah.append(el('h1', {}, 'Prompt'), form, hasil);
 
-  const ingat = () => localStorage.setItem(KUNCI, JSON.stringify(pilih));
+  const ingat = () => localStorage.setItem(kunci(), JSON.stringify(pilih));
   const opsi = () => ({ ...pilih, ...sekali, senjata: pilih.senjata ?? undefined });
   const lupakanSekali = () => {
     pilih.senjata = null;

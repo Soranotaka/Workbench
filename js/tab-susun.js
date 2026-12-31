@@ -27,6 +27,7 @@ let antre = Promise.resolve();
 const sel = new Map(); // hasil gambar tiap frame
 
 let mode = 'jalan'; // jalan | potret | tempur
+export const tungguSusun = () => antre;
 
 export function tampilSusun(wadah) {
   const isi = el('div');

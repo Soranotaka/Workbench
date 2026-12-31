@@ -25,6 +25,7 @@ let terpilih = null; // id frame yang sedang diatur
 let sibuk = '';
 let antre = Promise.resolve();
 const sel = new Map(); // hasil gambar tiap frame
+export const tungguTempur = () => antre;
 
 export function tampilTempur(wadah) {
   const kepala = el('div');
