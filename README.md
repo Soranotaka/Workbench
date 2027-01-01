@@ -54,6 +54,11 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - Kolom opsional pada penampilan (ikut backup): `portraitNormal` = `{ w, h, scale, x, y, points }` dan `skinNo`. Disimpan saat `normal` disimpan.
 - Gambar `normal` terakhir untuk pembanding ada di basis data game, kunci `potret:<id>:<penampilan>`, tidak ikut backup.
 
+## Ikon di layar utama
+- Di Chrome HP: menu ⋮, lalu "Tambahkan ke layar utama" atau "Instal aplikasi". Namanya "Blue sky".
+- Hanya `manifest.webmanifest` dan gambar di `ikon/`. Tanpa service worker (bentrok dengan cache game), jadi tetap butuh internet seperti sebelumnya.
+- `ikon/ikon.svg` adalah sumber gambar; `maskable-512.png` awannya diperkecil ke 80% supaya tidak terpotong.
+
 ## Suara
 - Tab Suara, bagian Daftar: kebutuhan suara per game. Berkas suara tidak disimpan di alat.
 - Buat efek (dari tab Suara, atau "Buat sendiri" pada kebutuhan jenis Efek): delapan macam bunyi, disimpan sebagai `.ogg` Opus mono. Resepnya (`resep`: versi, macam, angka acak, empat geseran) disimpan pada kebutuhan, jadi ikut backup dan bisa dibunyikan lagi. Mengubah isi `js/efek.js` mengubah bunyi resep lama.

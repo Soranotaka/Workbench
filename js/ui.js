@@ -119,3 +119,11 @@ export function toast(pesan, { aksi, saatAksi, lama = 4000 } = {}) {
   const jam = setTimeout(buang, lama);
   wadah.append(t);
 }
+
+let keTokoh = () => {};
+export const aturKeTokoh = (f) => { keTokoh = f; };
+// Halaman yang butuh kartu dulu: pesan dan tombol ke tab Tokoh.
+export function belumAdaKartu(pesan) {
+  return el('div', { class: 'panel bagian' }, el('p', {}, pesan),
+    el('button', { type: 'button', class: 'utama lebar', onclick: () => keTokoh() }, 'Buka tab Tokoh'));
+}

@@ -15,7 +15,7 @@ import { tampilTempur } from './tab-tempur.js';
 import { daftarMonster } from './tempur.js';
 import { tawarkanCatat } from './tab-aset.js';
 import { asetLembar } from './aset.js';
-import { el, tombol, dialog, toast } from './ui.js';
+import { el, tombol, dialog, toast, belumAdaKartu } from './ui.js';
 
 const frameBawaan = (id) => (walkBawaan(store.data.characters.find((c) => c.id === id)) === 'jalan6' ? 6 : 4);
 const frameBaru = (s, p) => ({ id: crypto.randomUUID(), s, ...p, balik: false, dx: 0, dy: 0, skala: 1 });
@@ -41,12 +41,12 @@ export function tampilSusun(wadah) {
     const baru = el('div'); // wadah baru, supaya sisa pekerjaan mode sebelumnya tidak ikut tampil
     isi.replaceChildren(baru);
     if (mode === 'tempur') tampilTempur(baru);
-    else if (!store.data.characters.length) baru.append(el('p', { class: 'panel bagian' }, 'Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
+    else if (!store.data.characters.length) baru.append(belumAdaKartu('Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
     else (mode === 'potret' ? tampilPotret : tampilJalan)(baru);
   };
   wadah.append(el('h1', {}, 'Susun'));
   if (!store.data.characters.length && !daftarMonster(store.data).length) {
-    wadah.append(el('p', { class: 'panel bagian' }, 'Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
+    wadah.append(belumAdaKartu('Belum ada kartu tokoh. Buat dulu di tab Tokoh.'));
     return;
   }
   wadah.append(pilihan, isi);

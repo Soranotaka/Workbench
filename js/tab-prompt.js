@@ -7,7 +7,7 @@ import {
 } from './prompt.js';
 import { store, ubah, simpan, catatPerubahan } from './store.js';
 import { aktif, kunciPrompt } from './game.js';
-import { el, tombol, layar, dialog, toast } from './ui.js';
+import { el, tombol, layar, dialog, toast, belumAdaKartu } from './ui.js';
 import { bukaKartu, ingat as ingatBatal, potret } from './tokoh.js';
 import { bukaAturPreset } from './atur-preset.js';
 
@@ -93,7 +93,7 @@ export function tampilPrompt(wadah) {
     const { characters, objects } = store.data;
     hasil.replaceChildren();
     if (!characters.length && !objects.length) {
-      form.replaceChildren(el('p', { class: 'panel bagian' }, 'Belum ada kartu. Buat dulu di tab Tokoh.'));
+      form.replaceChildren(belumAdaKartu('Belum ada kartu. Buat dulu di tab Tokoh.'));
       return;
     }
     if (!cariKartuPrompt(store.data, pilih.id)) pilihKartu((characters[0] ?? objects[0]).id);
