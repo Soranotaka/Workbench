@@ -1,6 +1,7 @@
 // Tab Susun, mode Lembar tempur: gambar baris atau kisi penuh -> potong, samakan, atur, pratinjau, titik serang -> PNG atau WebP.
 import * as db from './db.js';
 import { FORMAT } from './format.js';
+import { aturanGame, formatGame } from './aturan.js';
 import {
   daftarPemilik, barisMaks, drafTempurBaru, namaBaris, namaPose, punyaTitik, namaTempur, potongTempur, pasangPose, rapikanSumber,
   barisPatokan, skalaLembar, titikKaki, selTempur, sentuhTepi, periksaBaris, lembarTempur, persenSel, teksTitik, asetTempur,
@@ -39,7 +40,7 @@ export function tampilTempur(wadah) {
   let giliran = 0;
 
   const kartu = () => daftarPemilik(store.data, pilih.jenis).find((k) => k.id === pilih.id);
-  const format = () => FORMAT[pilih.jenis];
+  const format = () => formatGame(aturanGame(store.data), pilih.jenis);
   const kunci = () => kunciTempur(pilih.jenis, pilih.id, pilih.appearance);
   const labelBaris = (b) => `${b + 1}. ${namaBaris(d.jenis, b, kartu())}`;
 
@@ -85,7 +86,8 @@ export function tampilTempur(wadah) {
     sel.clear();
     d = null;
     if (!pilih.id) return;
-    d = await muatDraf(kunci()) ?? drafTempurBaru(pilih.jenis, kartu(), pilih.appearance, angkaPreset(cariPreset(store.data, 'tempur')).tinggi);
+    d = await muatDraf(kunci()) ?? drafTempurBaru(pilih.jenis, kartu(), pilih.appearance, angkaPreset(cariPreset(store.data, 'tempur')).tinggi,
+      aturanGame(store.data));
     db.tulisLepas({ [TERAKHIR]: pilih }).catch(console.warn);
   }
   const ganti = (perubahan) => kerjakan('Membuka draf…', () => { pilih = { ...pilih, ...perubahan }; return bukaDraf(); });
@@ -177,9 +179,10 @@ export function tampilTempur(wadah) {
       el('div', { class: 'dua' },
         f.baris ? '' : pilihan('Jumlah jurus (baris)', d.n, Array.from({ length: barisMaks(d.jenis) }, (_, i) => [String(i + 1), String(i + 1)]),
           (v) => { d.n = Number(v); d.baris = Math.min(d.baris, d.n - 1); terpilih = null; berubah(); }),
-        f.sel.length > 1 ? pilihan('Ukuran sel', d.sel, f.sel.map((s) => [String(s), `${s} px${s === f.sel[1] ? ' (mini bos, bos)' : ''}`]),
+        // Draf lama tetap memakai ukurannya, walau aturan game sudah berubah.
+        new Set([...f.sel, d.sel]).size > 1 ? pilihan('Ukuran sel', d.sel, [...new Set([...f.sel, d.sel])].map((s) => [String(s), `${s} px${s === f.sel[1] ? ' (mini bos, bos)' : ''}`]),
           (v) => { d.tinggi = Math.round((d.tinggi * Number(v)) / d.sel); d.sel = Number(v); berubah(); }) : ''),
-      el('p', { class: 'ket' }, `${namaTempur(d.jenis, d.id, p?.skinNo)} · sel ${d.sel} px · ${f.kolom} kolom × ${d.n} baris · menghadap ${f.pemilik === 'tokoh' ? 'kanan' : 'kiri'}`),
+      el('p', { class: 'ket' }, `${namaTempur(d.jenis, d.id, p?.skinNo, aturanGame(store.data).awalan)} · sel ${d.sel} px · ${f.kolom} kolom × ${d.n} baris · menghadap ${f.pemilik === 'tokoh' ? 'kanan' : 'kiri'}`),
       pilihan('Baris yang diisi', d.baris, baris, (v) => { d.baris = Number(v); terpilih = null; berubah(); }),
       tombol('Pilih gambar', () => { const draf = d; pilihGambar((berkas) => tambah(draf, berkas), true); }, 'utama lebar'),
       el('p', { class: 'ket' }, 'Boleh berisi satu pose, satu baris, atau kisi penuh. Beberapa baris diisi berurutan mulai dari baris yang dipilih.'),
@@ -392,7 +395,7 @@ export function tampilTempur(wadah) {
       : gagal(new Error(tipe === 'image/png' ? 'PNG gagal dibuat.' : 'Browser ini tidak bisa membuat WebP. Pakai Chrome.'))), tipe, q));
     const maks = f.kb * 1000;
     const blob = tipe === 'image/png' ? await buat() : await pasBatas(buat, maks);
-    const berkas = namaTempur(d.jenis, d.id, kartu()?.appearances?.find((a) => a.key === d.appearance)?.skinNo);
+    const berkas = namaTempur(d.jenis, d.id, kartu()?.appearances?.find((a) => a.key === d.appearance)?.skinNo, aturanGame(store.data).awalan);
     const { kosong, kurang, lengkap } = periksaBaris(d);
     const tepi = semua.flatMap((r, b) => r.flatMap((s, k) => (sentuhTepi(s, d.sel) ? [`baris ${b + 1} frame ${k + 1}`] : [])));
     const latar = d.sumber.some((s) => s.latar && d.frame.slice(0, d.n).some((r) => r.slice(0, f.kolom).some((x) => x.s === s.id)));

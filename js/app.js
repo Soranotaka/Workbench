@@ -8,7 +8,7 @@ import { aturPenyegar } from './backup.js';
 import { tampilAset, aturKePrompt } from './tab-aset.js';
 import { tampilSuara } from './tab-suara.js';
 import { bukaGame, periksaGame } from './game.js';
-import { KUNCI_GAME, kepalaGame, segarkanKepala } from './layar-game.js';
+import { KUNCI_GAME, kepalaGame, segarkanKepala, aturPenyegarAturan } from './layar-game.js';
 
 const TAB = [['aset', 'Aset'], ['tokoh', 'Tokoh'], ['prompt', 'Prompt'], ['susun', 'Susun'], ['suara', 'Suara']];
 const utama = document.getElementById('utama');
@@ -61,6 +61,7 @@ async function mulai() {
     return;
   }
   aturPenyegar(tampil);
+  aturPenyegarAturan(tampil);
   aturKePrompt(() => pindah('prompt'));
   padaMuatUlang(muatUlang);
   tampil();

@@ -3,9 +3,10 @@ import {
   JENIS_ASET, KEBUTUHAN, STATUS, idDariNama, jumlahKartu, salin,
 } from './model.js';
 import {
-  NAMA_STATUS, NAMA_KEBUTUHAN, NAMA_JENIS, statusAset, kebutuhanAset, selesai, bacaKode, rincian, berikutnya, hitungSisa,
-  kelompokAset, variantSaran, cariAset, tambahAset, catatMenunggu, pilihanPrompt,
+  NAMA_STATUS, NAMA_KEBUTUHAN, NAMA_JENIS, statusAset, kebutuhanAset, selesai, rincian, berikutnya, hitungSisa,
+  kelompokAset, variantSaran, cariAset, tambahAset, catatMenunggu, pilihanPrompt, namaZona,
 } from './aset.js';
+import { aturanGame } from './aturan.js';
 import { idAset, cariKartuPrompt } from './prompt.js';
 import { store, ubah, simpan, catatPerubahan } from './store.js';
 import { UTAMA, aktif } from './game.js';
@@ -60,21 +61,22 @@ export function tampilAset(wadah) {
       el('dl', { class: 'hitung' }, isi.map(([label, n]) => [el('dt', {}, label), el('dd', {}, String(n))]))];
     sisa.replaceChildren(
       el('h2', {}, `Sisa: ${h.total} aset belum selesai`),
-      ...(h.total ? [...daftar('Per zona', h.zona), ...daftar('Per jenis', h.jenis), ...daftar('Per huruf kode', h.huruf)] : []),
+      ...(h.total ? [...(aturanGame(store.data).zona.tampil ? daftar(`Per ${aturanGame(store.data).zona.nama.toLowerCase()}`, h.zona) : []), ...daftar('Per jenis', h.jenis), ...daftar('Per huruf kode', h.huruf)] : []),
     );
   }
 
   function isiSaringan() {
+    const atur = aturanGame(store.data);
     const zona = [...new Set(rincian(store.data).map((r) => r.zona))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
-      .map((z) => (z === null ? ['-', 'Tanpa zona'] : [String(z), `Zona ${z}`]));
-    if (!zona.some(([z]) => z === saring.zona)) saring.zona = '';
+      .map((z) => [z === null ? '-' : String(z), namaZona(atur)(z)]);
+    if (!atur.zona.tampil || !zona.some(([z]) => z === saring.zona)) saring.zona = '';
     const pilihan = (label, kunci, daftar) => el('label', {}, label, el('select', {
       value: saring[kunci], onchange: (e) => { saring[kunci] = e.target.value; isiSemua(); },
     }, opsi([['', 'Semua'], ...daftar])));
     saringan.replaceChildren(
       pilihan('Status', 'status', STATUS.map((s) => [s, NAMA_STATUS[s]])),
       pilihan('Jenis', 'jenis', JENIS_ASET.map((j) => [j, NAMA_JENIS[j]])),
-      pilihan('Zona', 'zona', zona));
+      atur.zona.tampil ? pilihan(atur.zona.nama, 'zona', zona) : '');
   }
 
   function isiSemua() {
@@ -210,7 +212,7 @@ function bukaAset(idAwal, sesudah) {
     aturBatal();
     halaman.isi.replaceChildren(
       el('p', {}, el('strong', {}, jenisVarian(a)), ` · penampilan ${r.penampilan || a.appearance}`),
-      bacaKode(a.notes).kode ? el('p', {}, `Kode: ${bacaKode(a.notes).kode}`) : '',
+      r.kode ? el('p', {}, `Kode: ${r.kode}`) : '',
       tombol('Buat prompt', buatPrompt, 'utama lebar'),
       pilihan('Status', statusAset(a), STATUS.map((s) => [s, NAMA_STATUS[s]]), 'status'),
       pilihan('Kebutuhan', kebutuhanAset(a), KEBUTUHAN.map((k) => [k, NAMA_KEBUTUHAN[k]]), 'need'),

@@ -11,8 +11,15 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 ## Game
 - Satu Workbench berisi banyak game. Nama game yang dibuka ada di atas semua tab; tombol "Ganti" membuka daftar game.
 - Data lama menjadi milik "Menara Aeterna" (id `menara_aeterna`) dan tetap di tempatnya. Game ini bisa diganti nama, tidak bisa dihapus.
-- Game baru hanya menyalin preset dan batas suara dari game lain.
+- Game baru hanya menyalin preset, batas suara, dan aturan game dari game lain.
 - Backup dibuat per game. Nama game ada di nama berkas dan di dalam backup, jadi tidak bisa digabung ke game yang salah. Backup lama tanpa keterangan game dianggap milik Menara Aeterna.
+
+## Aturan game
+- Layar Game → "Aturan game" (untuk game yang sedang dibuka): kelompok tokoh, nama atau tampil-tidaknya kolom Zona dan Guild, ukuran sel tempur dan jurus, batas ukuran berkas, awalan nama berkas, dan kode pekerjaan.
+- Bawaannya angka Menara Aeterna (`js/aturan.js`). Yang disimpan hanya yang berbeda, di `data.settings.aturan`, jadi ikut backup.
+- Kelompok yang masih dipakai tokoh tidak bisa dihapus. Ukuran sel baru hanya untuk lembar tempur yang belum punya draf.
+- Kolom "Frame jalan" di kartu tokoh menentukan jalan 4 atau 6 frame (kosong = 4).
+- Sama untuk semua game: susunan baris dan kolom lembar tempur, lembar jalan sel 128, potret 512×512, ekspresi, dan pose.
 
 ## Data
 - Tersimpan di browser HP: satu IndexedDB per game (`wb_main` untuk Menara Aeterna, `wb_game_<id>` untuk yang lain), localStorage `wb_tab`, `wb_game` (game terakhir), dan `wb_prompt` (per game).
@@ -37,7 +44,7 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - "Bersihkan" menyala pada draf baru; draf lama tetap seperti semula sampai dicentang.
 
 ## Lembar tempur
-- Semua aturan ukuran, baris, nama berkas, dan batas ada di satu tabel: `js/format.js`.
+- Aturan bawaan ukuran, baris, nama berkas, dan batas ada di satu tabel: `js/format.js`. Ukuran sel, batas KB, dan awalan nama bisa diubah per game.
 - Satu draf per jenis, pemilik, dan penampilan: basis data game, kunci `tempur:<jenis>:<id>:<penampilan>`, gambarnya di `susun:<id gambar>`. Tidak ikut backup, termasuk titik serang.
 - Tinggi tubuh diukur pada baris pertama yang berisi. Antar gambar sumber: tokoh disamakan lewat lebar kepala, monster lewat luas tubuh.
 - Nama berkas monster selalu berawalan `mon_`; ditambahkan bila ID-nya belum memakainya. 1 KB = 1000 byte.
@@ -58,11 +65,9 @@ Alamatnya berakhiran `/Workbench/` (W besar).
 - "Salin kredit": suara berstatus "Sudah ada bahan" atau "Selesai", ditambah semua CC-BY.
 - "Cari di web" hanya membuka halaman pencarian Freesound (disaring CC0), OpenGameArt, dan Openverse. Format alamatnya ada di `alamatCari` (`js/suara.js`).
 
-## Uji suara
-`uji-suara.html` (+ `js/uji-suara.js`): halaman percobaan sebelum alat suara (rekam, simpan, pilih berkas suara). Tidak menyimpan data. Boleh dihapus setelah WB-7.
-
 ## Berkas
 HTML, CSS, dan ES Modules biasa, tanpa build. `js/model.js` (skema, validasi, gabung/ganti),
+`js/aturan.js` (aturan per game) + `js/layar-aturan.js` (layarnya),
 `js/game.js` (daftar game, pemilik backup) + `js/layar-game.js` (nama game, layar Game, pindah game),
 `js/catatan.js` (pembaca catatan Gemini), `js/store.js` + `js/db.js` (simpan otomatis),
 `js/gambar.js` (backup <-> piksel) + `js/berkas.js` (canvas, unduh, galeri),

@@ -7,6 +7,7 @@ import {
 import { buatPratinjau } from './pratinjau.js';
 import { ARAH, walkBawaan } from './prompt.js';
 import { cariPreset } from './preset.js';
+import { aturanGame } from './aturan.js';
 import { pilihGambar, unduh } from './berkas.js';
 import { store } from './store.js';
 import { tampilPotret } from './tab-potret.js';
@@ -16,7 +17,7 @@ import { tawarkanCatat } from './tab-aset.js';
 import { asetLembar } from './aset.js';
 import { el, tombol, dialog, toast } from './ui.js';
 
-const frameBawaan = (id) => (walkBawaan(id) === 'jalan6' ? 6 : 4);
+const frameBawaan = (id) => (walkBawaan(store.data.characters.find((c) => c.id === id)) === 'jalan6' ? 6 : 4);
 const frameBaru = (s, p) => ({ id: crypto.randomUUID(), s, ...p, balik: false, dx: 0, dy: 0, skala: 1 });
 const adaIsi = (d) => d.sumber.length > 0;
 
@@ -397,7 +398,7 @@ function tampilJalan(wadah) {
     const kanvas = el('canvas', { width: lembar.w, height: lembar.h, class: 'lembar papan' });
     kanvas.getContext('2d').putImageData(new ImageData(lembar.rgba, lembar.w, lembar.h), 0, 0);
     const blob = await new Promise((ok, gagal) => kanvas.toBlob((b) => (b ? ok(b) : gagal(new Error('PNG gagal dibuat.'))), 'image/png'));
-    const berkas = namaLembar(d.id, d.n, game);
+    const berkas = namaLembar(d.id, d.n, game, aturanGame(store.data).awalan.tokoh);
     const kosong = BARIS.filter((a) => !semua[a].length).map((a) => ARAH[a]);
     const kurang = BARIS.filter((a) => semua[a].length && semua[a].length < d.n).map((a) => `${ARAH[a]} (${semua[a].length} dari ${d.n})`);
     const ya = await dialog('Simpan lembar?', [

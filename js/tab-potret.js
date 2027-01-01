@@ -1,11 +1,12 @@
 // Tab Susun, mode Potret: gambar -> ketuk 4 titik -> geser, skala, bandingkan -> WebP 512×512.
 import * as db from './db.js';
 import {
-  SISI, ACUAN, MAKS_BYTE, NAMA_TITIK, salahTitik, tempatkan, posisi, keKartu, dariKartu, warisi, acuanNormal,
+  SISI, ACUAN, NAMA_TITIK, salahTitik, tempatkan, posisi, keKartu, dariKartu, warisi, acuanNormal,
   gambarPotret, kosongBawah, latarPadat, periksaPotret, namaPotret, pasBatas,
 } from './potret.js';
 import { bacaPotret } from './draf.js';
 import { penempatanSah, nomorSkinSah } from './model.js';
+import { aturanGame } from './aturan.js';
 import { EKSPRESI } from './prompt.js';
 import { pilihGambar, unduh } from './berkas.js';
 import { store, ubah } from './store.js';
@@ -327,15 +328,16 @@ export function tampilPotret(wadah) {
     // ---------- Simpan ----------
     async function simpan() {
       const kartuNormal = lain ? null : keKartu(k.gambar, k.titik, k.tempat);
+      const batasKb = aturanGame(store.data).kb.potret;
       const blob = await pasBatas((q) => new Promise((ok, gagal) => hasil.toBlob((b) => (b?.type === 'image/webp' ? ok(b)
-        : gagal(new Error('Browser ini tidak bisa membuat WebP. Pakai Chrome.'))), 'image/webp', q)));
+        : gagal(new Error('Browser ini tidak bisa membuat WebP. Pakai Chrome.'))), 'image/webp', q)), batasKb * 1000);
       const berkas = namaPotret(pilih.id, pilih.ekspresi, penampilan().skinNo);
       const url = URL.createObjectURL(blob);
       const ya = await dialog('Simpan potret?', [
         el('img', { src: url, alt: 'Hasil WebP', class: 'lembar papan' }),
         el('p', {}, el('strong', {}, berkas)),
         el('p', {}, `${SISI}×${SISI} px, ${(blob.size / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} KB`),
-        blob.size > MAKS_BYTE ? el('p', { class: 'peringatan' }, 'Lebih besar dari 120 KB walau kualitas sudah diturunkan.') : '',
+        blob.size > batasKb * 1000 ? el('p', { class: 'peringatan' }, `Lebih besar dari ${batasKb} KB walau kualitas sudah diturunkan.`) : '',
         daftarPeringatan().map((t) => el('p', { class: 'peringatan' }, t)),
       ], [{ label: 'Batal' }, { label: 'Simpan ke HP', nilai: true, kelas: 'utama' }]);
       URL.revokeObjectURL(url);

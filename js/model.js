@@ -1,10 +1,9 @@
 // Skema data, validasi, migrasi, gabung/ganti. Tanpa DOM supaya bisa diuji di Node.
+import { BAWAAN_ATURAN, aturanGame, aturGame, kelompokGame, periksaAturan } from './aturan.js';
+
 export const VERSI = 1;
 
-export const KELOMPOK = {
-  protagonis: 'Protagonis', companion: 'Companion', npc_bernama: 'NPC bernama',
-  npc_pengisi: 'NPC pengisi', dunia_nyata: 'Dunia nyata',
-};
+export const KELOMPOK = Object.fromEntries(BAWAAN_ATURAN.kelompok); // bawaan; tiap game bisa mengubahnya
 export const JENIS_OBJEK = { monster: 'Monster', latar: 'Latar', prop: 'Prop', ubin: 'Ubin', faceless: 'Faceless' };
 export const JENIS_ASET = ['portrait', 'walk', 'idle', 'combat', 'skill', 'reference', 'other'];
 export const KEBUTUHAN = ['diperlukan', 'tidak', 'belum_ditentukan'];
@@ -91,8 +90,10 @@ export function kunciPenampilanBaru(data, tokoh) {
 }
 
 // Jumlah kolom yang belum diisi. Catatan, pengecualian ciri, dan tautan memang boleh kosong.
-export function hitungKosong(kartu, objek = false) {
-  const n = (isi, daftar, abaikan = []) => daftar.filter(([k]) => !abaikan.includes(k) && kosong(isi?.[k])).length;
+// Kolom zona dan guild yang disembunyikan di game ini tidak dihitung.
+export function hitungKosong(kartu, objek = false, aturan = BAWAAN_ATURAN) {
+  const tanpa = [...(aturan.zona.tampil ? [] : ['zone', 'debutZone', 'fromZone']), ...(aturan.guild.tampil ? [] : ['guild'])];
+  const n = (isi, daftar, abaikan = []) => daftar.filter(([k]) => !abaikan.includes(k) && !tanpa.includes(k) && kosong(isi?.[k])).length;
   if (objek) return n(kartu, OBJEK, ['notes', 'linkedId']);
   const tampil = kartu.appearances || [];
   return n(kartu, IDENTITAS) + n(kartu.traits, CIRI)
@@ -143,7 +144,7 @@ export function migrasi(data, sampai = VERSI, langkah = MIGRASI) {
 
 const objekBiasa = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-function periksaKolom(o, daftar, di) {
+function periksaKolom(o, daftar, di, kelompok = KELOMPOK) {
   for (const [k, label, tipe] of daftar) {
     const v = o[k];
     if (v === undefined || v === null) continue;
@@ -152,7 +153,7 @@ function periksaKolom(o, daftar, di) {
       continue;
     }
     if (typeof v !== 'string') throw new Error(`${di}: "${label}" harus berupa teks.`);
-    const pilihan = tipe === 'kelompok' ? KELOMPOK : tipe === 'jenis' ? JENIS_OBJEK : null;
+    const pilihan = tipe === 'kelompok' ? kelompok : tipe === 'jenis' ? JENIS_OBJEK : null;
     if (pilihan && v !== '' && !Object.hasOwn(pilihan, v)) throw new Error(`${di}: "${label}" berisi nilai tidak dikenal "${v}".`);
   }
 }
@@ -195,6 +196,8 @@ export function validasi(data) {
     if (!Array.isArray(data[k])) throw new Error(`Bagian "${k}" rusak atau tidak ada.`);
   }
   if (!objekBiasa(data.settings)) throw new Error('Bagian "settings" rusak.');
+  periksaAturan(data.settings.aturan);
+  const kelompok = kelompokGame(data);
 
   const ids = new Set();
   const periksaId = (o, di) => {
@@ -207,7 +210,8 @@ export function validasi(data) {
   data.characters.forEach((c, i) => {
     periksaId(c, `Tokoh ke-${i + 1}`);
     const di = `Tokoh "${c.id}"`;
-    periksaKolom(c, IDENTITAS, di);
+    periksaKolom(c, IDENTITAS, di, kelompok);
+    if (c.walkFrames != null && c.walkFrames !== 4 && c.walkFrames !== 6) throw new Error(`${di}: "Frame jalan" harus 4 atau 6.`);
     periksaKolom(c, [['notes', 'Catatan', 'teks']], di);
     if (c.expressionNotes != null) {
       if (!objekBiasa(c.expressionNotes)) throw new Error(`${di}: ekspresi khas rusak.`);
@@ -309,6 +313,7 @@ export function banding(lama, baru) {
   };
   const idAset = new Set(baru.assets.map((x) => x.id));
   hasil.asetHilang = lama.assets.filter((x) => !idAset.has(x.id)).length;
+  hasil.aturanBeda = stabil(aturanGame(lama)) !== stabil(aturanGame(baru));
   return hasil;
 }
 
@@ -336,7 +341,7 @@ export function gabung(lama, baru) {
     if (lama[k] || baru[k]) suara[k] = gabungDaftar(lama[k] ?? [], baru[k] ?? []);
   }
   if (lama.soundLimits || baru.soundLimits) suara.soundLimits = { ...lama.soundLimits, ...baru.soundLimits };
-  return salin({
+  const hasil = salin({
     ...lama,
     ...baru,
     ...suara,
@@ -346,6 +351,18 @@ export function gabung(lama, baru) {
     presets: gabungDaftar(lama.presets, baru.presets),
     settings: { ...lama.settings, ...baru.settings },
   });
+  lengkapiKelompok(hasil, lama, baru);
+  return hasil;
+}
+
+// Sesudah digabung, kelompok yang dipakai tokoh mana pun harus tetap ada di daftar.
+function lengkapiKelompok(hasil, lama, baru) {
+  const atur = aturanGame(hasil);
+  const ada = new Set(atur.kelompok.map((k) => k[0]));
+  const kurang = [...new Set(hasil.characters.map((c) => c.group))].filter((k) => k && !ada.has(k));
+  if (!kurang.length) return;
+  const nama = { ...KELOMPOK, ...kelompokGame(lama), ...kelompokGame(baru) };
+  aturGame(hasil, { ...atur, kelompok: [...atur.kelompok, ...kurang.map((k) => [k, nama[k] ?? k])] });
 }
 
 export const gantiSemua = (lama, baru) => salin(baru);

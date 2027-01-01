@@ -49,7 +49,7 @@ export function tampilPrompt(wadah) {
     const untuk = temu.objek ? temu.kartu.type : 'tokoh';
     const semua = daftarPreset(store.data).filter((p) => p.aktif && p.untuk === untuk);
     // Jalan bawaan tokoh ini didahulukan.
-    const i = semua.findIndex((p) => p.id === walkBawaan(temu.kartu.id));
+    const i = semua.findIndex((p) => p.id === walkBawaan(temu.kartu));
     const j = semua.findIndex((p) => WALK.includes(p.id));
     if (!temu.objek && j >= 0 && i > j) semua.splice(j, 0, ...semua.splice(i, 1));
     return semua;
@@ -58,7 +58,7 @@ export function tampilPrompt(wadah) {
   function pilihKartu(id) {
     pilih.id = id;
     pilih.appearance = '';
-    if (WALK.includes(pilih.preset)) pilih.preset = pilih.jalan[id] ?? walkBawaan(id);
+    if (WALK.includes(pilih.preset)) pilih.preset = pilih.jalan[id] ?? walkBawaan(cariKartuPrompt(store.data, id)?.kartu);
     lupakanSekali();
   }
 
