@@ -1,0 +1,34 @@
+name: Rakit APK uji
+on:
+  push:
+    branches: [claude/apk-uji]
+permissions:
+  contents: write
+jobs:
+  rakit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rakit dan tanda tangani
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          PF=$(ls -d "$ANDROID_HOME"/platforms/android-[0-9]* | sort -V | tail -1)/android.jar
+          echo "$BT | $PF"
+          mkdir -p o/kelas o/dex
+          "$BT/aapt2" compile --dir res -o o/res.zip
+          "$BT/aapt2" link -o o/a.apk -I "$PF" --manifest AndroidManifest.xml o/res.zip
+          javac --release 11 -cp "$PF" -d o/kelas $(find src -name '*.java')
+          "$BT/d8" --release --min-api 24 --lib "$PF" --output o/dex $(find o/kelas -name '*.class')
+          (cd o/dex && zip -q ../a.apk classes.dex)
+          "$BT/zipalign" -p -f 4 o/a.apk o/b.apk
+          keytool -genkeypair -keystore o/k.jks -storepass ujicoba -keypass ujicoba -alias uji -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Blue Sky Uji"
+          "$BT/apksigner" sign --ks o/k.jks --ks-pass pass:ujicoba --out blue-sky-uji.apk o/b.apk
+          "$BT/apksigner" verify --verbose --min-sdk-version 24 blue-sky-uji.apk
+          "$BT/aapt2" dump badging blue-sky-uji.apk | head -12
+          ls -l blue-sky-uji.apk; sha256sum blue-sky-uji.apk
+      - name: Simpan sebagai rilis uji
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "apk-uji-${{ github.run_number }}" blue-sky-uji.apk --target "$GITHUB_SHA" --prerelease --title "APK uji pemasangan ${{ github.run_number }}" --notes "Hanya untuk menguji pemasangan di HP. Tanpa izin khusus dan tanpa internet."
