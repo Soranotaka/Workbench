@@ -19,7 +19,7 @@ const judul = el('strong');
 let segarkanTab = () => {};
 export const aturPenyegarAturan = (f) => { segarkanTab = f; };
 export function segarkanKepala() { judul.textContent = aktif.nama; }
-const kepala = el('div', { class: 'kepala-game panel' }, judul, tombol('Ganti', () => bukaLayarGame()));
+const kepala = el('div', { class: 'kepala-game' }, judul, tombol('Ganti', () => bukaLayarGame()));
 export function kepalaGame() {
   segarkanKepala();
   return kepala;
